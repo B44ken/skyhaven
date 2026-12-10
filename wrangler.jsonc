@@ -1,0 +1,7 @@
+{
+  "name": "skyhaven",
+  "account_id": "3ea84e81fd3335d4e718e679e9d5a9e6",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist" },
+  "routes": [{ "pattern": "skyhaven.boratto.ca", "custom_domain": true }]
+}

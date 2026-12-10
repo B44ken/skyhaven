@@ -1,0 +1,8 @@
+{
+  "entities": [
+    { "type": "Player", "pos": {"x": 0, "y": 0, "z": 6} },
+    { "type": "MineSpawner", "pos": {"x": 0, "y": 0, "z": -10} },
+    { "type": "Island", "pos": {"x": 0, "y": -6, "z": 0}, "size": [30, 4, 30] },
+    { "type": "Island", "pos": {"x": 12, "y": 0, "z": -22}, "size": [12, 4, 12] }
+  ]
+}
