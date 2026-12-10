@@ -1,6 +1,6 @@
 {
   "scripts": {
-    "build": "bun --bun vite build"
+    "build": "bun --bun vite build --logLevel error"
   },
   "dependencies": {
     "@babylonjs/havok": "^1.3.14",
