@@ -65,6 +65,7 @@ class SniperNode extends ManagedNode {
 
 /** Skyshot's sentinel turret: far off and anchored, you see the glint before you feel it. */
 export class Sniper extends Entity {
+  blast = 1
   static lift = LIFT
   health = 120
   radius = .8
@@ -77,6 +78,7 @@ registry.Sniper = Sniper
 
 /** a fixed turret on the same mount: no long shot, but it fires leading bolts whenever it sees you */
 export class Sentinel extends Entity {
+  blast = 1
   static lift = LIFT
   health = 160
   radius = .8

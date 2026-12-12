@@ -2,7 +2,7 @@ import { vec3, type Vec3, SceneNode, createTransformNode, addVec3, scaleVec3, ad
 import type { Ability } from './ability'
 import { Hitbox, SphereHitbox } from './hitbox'
 import type { Game } from '../game'
-import { commit, save } from '../game/save'
+import { kill } from './blast'
 
 export class ManagedNode {
   root: SceneNode
@@ -31,6 +31,8 @@ export class Entity {
   scrap = 0
   /** A head sphere, lift above pos: shots there count double. */
   head?: { lift: number, r: number }
+  /** kill-blast size (x6m); none for anything that shouldn't go off */
+  blast = 0
   /** sent by a beacon: comes after you from farther, with no home to stay near */
   hunts = false
   pos = vec3(0, 0, 0)
@@ -47,10 +49,7 @@ export class Entity {
   tick(dt: number) {
     this.pos = addVec3(this.pos, scaleVec3(this.vel, dt))
     Object.values(this.abilities).forEach(a => a.tick(dt))
-    if (this.health <= 0) {
-      if (this.scrap) save.scrap += this.scrap, commit(), this.game.player?.kill()
-      this.die()
-    }
+    if (this.health <= 0) return kill(this, true)
     this.node?.tick(dt)
   }
 

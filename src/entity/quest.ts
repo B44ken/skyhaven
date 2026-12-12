@@ -38,6 +38,7 @@ class BeaconNode extends ManagedNode {
 
 /** big, tough, harmless itself: sends its quest's spawns at you until it's shot down */
 export class Beacon extends Entity {
+  blast = 1.6
   health = 800
   radius = 1.6
   scrap = 12

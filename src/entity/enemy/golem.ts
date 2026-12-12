@@ -86,12 +86,13 @@ class GolemNode extends ManagedNode {
 /** Slow and heavy: walks its own island toward you, punches up close, stomps anyone on the ground nearby. */
 export class Golem extends Entity {
   static lift = 2.2
-  static k = { size: 1, lift: 2.2, reach: 2.8, health: 480, radius: 1.4, scrap: 8, head: { lift: 1.6, r: .55 }, stomp: { damage: 35, every: 2.6 } }
+  static k = { size: 1, lift: 2.2, reach: 2.8, health: 480, radius: 1.4, scrap: 8, head: { lift: 1.6, r: .55 }, blast: 1.8, stomp: { damage: 35, every: 2.6 } }
   k = (this.constructor as typeof Golem).k
   health = this.k.health
   radius = this.k.radius
   scrap = this.k.scrap
   head = this.k.head
+  blast = this.k.blast
   node: ManagedNode = new GolemNode(this)
   abilities: Record<string, Ability> = { walk: new Walk(this), punch: new Punch(this), stomp: new Stomp(this) }
 }
@@ -99,7 +100,7 @@ export class Golem extends Entity {
 /** Skyshot's boss: a golem at 3.3x. Its stomp reaches most of its island, so stay in the air. */
 export class Colossus extends Golem {
   static lift = 3.3
-  static k = { size: 3.3, lift: 3.3, reach: 4, health: 1200, radius: 2.1, scrap: 25, head: { lift: 2.4, r: .8 }, stomp: { damage: 40, every: 3.2 } }
+  static k = { size: 3.3, lift: 3.3, reach: 4, health: 1200, radius: 2.1, scrap: 25, head: { lift: 2.4, r: .8 }, blast: 2.6, stomp: { damage: 40, every: 3.2 } }
 }
 
 registry.Golem = Golem

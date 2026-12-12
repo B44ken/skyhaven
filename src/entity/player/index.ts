@@ -7,7 +7,8 @@ import { Camera } from './camera'
 import { Dash, Jump, Movement } from './abilities'
 import { Weapon } from '../../weapon'
 import { Npc, anchors } from '../quest'
-import { skill } from '../../game/save'
+import { commit, save, skill } from '../../game/save'
+import { Combo } from '../../game/combo'
 
 // health comes back at REGEN hp/s once you've gone DELAY seconds unhurt
 const DELAY = 6, REGEN = 12
@@ -36,6 +37,7 @@ export class Player extends Entity {
   /** no game over yet: any quest under way is lost, and you're back at full health with a full mag at the start
    *  or the nearest beacon you've shot down for good, whichever is closer to where you went down */
   die = () => {
+    this.bank(this.combo.kills, this.combo.end())
     this.game.entities.forEach(e => e instanceof Npc && e.fail('You went down, and the beacons came back to full. Come and try again.'))
     const d = (a: Vec3) => lengthVec3(subtractVec3(a, this.pos))
     const at = [vec3(this.spawn.x, this.spawn.y, this.spawn.z), ...anchors(this.game).map(b => vec3(b.x, b.y + 1.2, b.z))].reduce((a, b) => d(b) < d(a) ? b : a)
@@ -63,14 +65,30 @@ export class Player extends Entity {
     this.vel.y = Math.max(this.vel.y, 4)
   }
 
-  /** a kill refills energy and the air jump, and covers you through its blast */
-  kill = () => {
+  combo = new Combo()
+  /** the last combo paid out, for the hud */
+  paid = { text: '', at: -Infinity }
+
+  /** a kill scores into the combo, refills energy and the air jump, and covers you through its blast */
+  kill = (e: Entity) => {
+    const { x, y, z } = this.vel
+    this.combo.kill({ scrap: e.scrap, weapon: this.weapon.name, speed: Math.hypot(x, y, z), dist: lengthVec3(subtractVec3(e.pos, this.pos)) })
     this.grace = Math.max(this.grace, .6)
     this.energy = Math.min(100, this.energy + 30)
     ;(this.abilities.jump as Jump).canDouble = true
   }
 
+  /** a combo closed: pay its scrap */
+  bank = (n: number, pay: number) => {
+    if (!pay) return
+    save.scrap += pay
+    commit()
+    this.paid = { text: `${n}x combo · +${pay} scrap`, at: this.game.time }
+  }
+
   tick(dt: number) {
+    const n = this.combo.kills
+    this.bank(n, this.combo.tick(dt, !this.grounded))
     const fall = -this.vel.y, was = this.grounded
     this.grace = Math.max(0, this.grace - dt)
     if ((this.sinceHurt += dt) > DELAY) this.health = Math.min(maxHealth(), this.health + REGEN * dt)

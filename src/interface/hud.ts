@@ -11,10 +11,10 @@ export const say = (text: string) => {
   hide = setTimeout(() => line.hidden = true, 2000 + text.split(' ').length * 300)
 }
 
-/** Health, energy, scrap, quest objectives, the talk prompt, ammo and a crosshair ring sized to the current spread. Returns the per-tick draw. */
+/** Health, energy, scrap, quest objectives, the talk prompt, the combo, ammo and a crosshair ring sized to the current spread. Returns the per-tick draw. */
 export const hud = (game: Game) => {
-  const el = Object.assign(document.createElement('div'), { id: 'hud', innerHTML: '<i></i><b></b><em></em><span class=goal></span><span class=prompt></span>' })
-  const [ring, ammo, hp, goal, prompt] = el.children as unknown as HTMLElement[]
+  const el = Object.assign(document.createElement('div'), { id: 'hud', innerHTML: '<i></i><b></b><em></em><span class=goal></span><span class=prompt></span><span class=combo></span>' })
+  const [ring, ammo, hp, goal, prompt, combo] = el.children as unknown as HTMLElement[]
   document.body.append(el, line)
   return () => {
     const w = game.player?.weapon
@@ -28,6 +28,10 @@ export const hud = (game: Game) => {
     goal.textContent = (busy.length ? busy : to ? [to] : []).map(n => n.objective()).join('\n')
     const near = npcs.find(n => n.near)
     prompt.textContent = near ? `E · talk to the ${near.name}` : ''
+    // the combo running, its last kill's bonuses, then what it paid for a moment after
+    const c = p.combo
+    combo.textContent = c.kills ? [`${c.kills}x · ${c.payout}`, ...c.tags].join(' · ') : game.time - p.paid.at < 2 ? p.paid.text : ''
+    combo.style.opacity = c.kills ? `${.4 + .6 * c.fill}` : '1'
     ammo.textContent = w.reloading ? 'reloading' : `${w.mag} / ${w.reserve}`
   }
 }

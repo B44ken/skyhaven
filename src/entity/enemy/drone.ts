@@ -93,7 +93,7 @@ export class Contact extends Ability<Flier> {
 }
 
 /** hovers by home; inside the leash (anywhere, when it hunts) closes in on the player, keeping its distance from others */
-class Chase extends Ability<Flier> {
+export class Chase extends Ability<Flier> {
   home = { ...this.owner.pos }
   phase = Math.random() * 7
 
@@ -118,6 +118,7 @@ class Chase extends Ability<Flier> {
     e.impulse = scaleVec3(cap(e.impulse, 16), Math.exp(-3.4 * dt))
     e.pos = addVec3(e.pos, scaleVec3(e.impulse, dt))
     this.unstick()
+    if (!e.tilts) return
     const d = subtractVec3(pe, e.pos)
     e.rot = vec3(Math.sin(t + this.phase) * .12 + e.vel.z * .05, Math.atan2(-d.x, -d.z), -e.vel.x * .05)
   }
@@ -162,10 +163,13 @@ export class Flier extends Entity {
   speed = 14
   /** touch range for a ram: from its centre to your capsule */
   reach = 1.2
+  /** leans into its flight and turns to face you */
+  tilts = true
 }
 
 /** quick and fragile: chases you down and rams */
 export class Drone extends Flier {
+  blast = 1
   health = 80
   radius = .75
   scrap = 1
@@ -175,6 +179,7 @@ export class Drone extends Flier {
 
 /** heavy gunship: a big slow drone that soaks damage, rams hard and lobs bolts */
 export class Brute extends Flier {
+  blast = 1.6
   health = 320
   radius = 1.4
   scrap = 5
