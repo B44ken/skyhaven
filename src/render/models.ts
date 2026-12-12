@@ -1,13 +1,15 @@
 import { cloneTransformNode, createTransformNode, loadGltf, setMeshVisible, type EngineContext, type SceneNode, type TransformNode } from '@babylonjs/lite'
-import ak from '../models/ak.glb?url'
 
-let akSource: SceneNode
+const urls = import.meta.glob('../models/*.glb', { query: '?url', import: 'default', eager: true }) as Record<string, string>
+const sources: Record<string, SceneNode> = {}
 
-export async function loadModels(engine: EngineContext) {
-  akSource = (await loadGltf(engine, ak)).entities[0] as SceneNode
+export const loadModels = async (engine: EngineContext) => {
+  await Promise.all(Object.entries(urls).map(async ([path, url]) =>
+    sources[path.split('/').pop()!.replace('.glb', '')] = (await loadGltf(engine, url)).entities[0] as SceneNode))
 }
 
-const find = (n: SceneNode, name: string): SceneNode | undefined => {
+/** The node authored as name, wherever it sits under n. */
+export const find = (n: SceneNode, name: string): SceneNode | undefined => {
   if (n.name.replace(/(_clone)+$/, '') === name) return n
   for (const c of n.children) {
     const hit = find(c, name)
@@ -15,12 +17,12 @@ const find = (n: SceneNode, name: string): SceneNode | undefined => {
   }
 }
 
-/** A fresh AK under its own root, in the authored camera frame (looking +z, gun to the right). */
-export function akModel(): TransformNode {
-  const root = createTransformNode('ak')
-  const model = cloneTransformNode(akSource)
-  const flash = find(model, 'flash')
+/** A fresh copy of models/<name>.glb under its own root, in the authored frame, muzzle flash hidden. */
+export const model = (name: string): TransformNode => {
+  const root = createTransformNode(name)
+  const clone = cloneTransformNode(sources[name])
+  const flash = find(clone, 'flash')
   if (flash) setMeshVisible(flash, false)
-  root.children.push(model)
+  root.children.push(clone)
   return root
 }
