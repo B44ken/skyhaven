@@ -2,11 +2,7 @@
   "entities": [
     { "type": "Player", "pos": {"x": 0, "y": 0, "z": 6} },
     { "type": "MineSpawner", "pos": {"x": 0, "y": 0, "z": -10} },
-    { "type": "Island", "pos": {"x": 0, "y": -6, "z": 0}, "size": [60, 4, 50], "seed": 7, "features": [
-      { "kind": "mesa", "at": [16, -8], "r": 6, "h": 7 },
-      { "kind": "ridge", "at": [-14, 10], "r": 12, "h": 3, "yaw": 0.6 },
-      { "kind": "crater", "at": [-16, -10], "r": 5, "h": 2 }
-    ] },
+    { "type": "Island", "pos": {"x": 0, "y": -6, "z": 0}, "size": [60, 4, 50], "seed": 7 },
     { "type": "Island", "pos": {"x": 44, "y": 0, "z": -30}, "size": [16, 4, 14], "seed": 3 }
   ]
 }

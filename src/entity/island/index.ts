@@ -1,6 +1,6 @@
 import { createMeshFromData, createPhysicsBody, createPhysicsShape, createStandardMaterial, PhysicsMotionType, PhysicsShapeType, setPhysicsBodyShape, setPhysicsShapeMaterial, type Vec3 } from '@babylonjs/lite'
 import type { Game } from '../../game'
-import { island, type IslandSpec } from '../../terrain'
+import { island } from '../../terrain'
 import { Entity, ManagedNode, registry } from '../index'
 
 // one generated mesh, drawn and collided with as-is
@@ -21,7 +21,7 @@ class IslandNode extends ManagedNode {
 
 export class Island extends Entity {
   static = true
-  constructor(game: Game, public props: IslandSpec & { pos: Vec3 }) { super(game, props); this.node = new IslandNode(this) }
+  constructor(game: Game, public props: { pos: Vec3, size: number[], seed?: number }) { super(game, props); this.node = new IslandNode(this) }
 }
 
 registry.Island = Island
