@@ -7,7 +7,7 @@ import { Dash, Jump, Movement } from './abilities'
 import { Weapon } from '../../weapon'
 
 export class Player extends Entity {
-  hitbox = new CapsuleHitbox(this)
+  hitbox: CapsuleHitbox = new CapsuleHitbox(this)
   abilities: Record<string, Ability> = {
     movement: new Movement(this),
     jump: new Jump(this),
