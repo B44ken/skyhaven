@@ -1,6 +1,6 @@
 // skyshot's enemy health bar: over the hit sphere, turned to the player, draining right to left; hidden at full health
 import { addToScene, createBox, createStandardMaterial, createTransformNode, removeFromScene, setMeshVisible } from '@babylonjs/lite'
-import type { Entity } from './index'
+import type { Enemy } from './enemy'
 
 const flat = (c: number[]) => Object.assign(createStandardMaterial(), { diffuseColor: c, emissiveColor: c, disableLighting: true })
 
@@ -10,7 +10,7 @@ export class Bar {
   w: number
   max: number
 
-  constructor(public owner: Entity) {
+  constructor(public owner: Enemy) {
     const { engine } = owner.game.device, h = .1
     this.w = Math.max(.9, owner.radius * 1.5)
     this.max = owner.health

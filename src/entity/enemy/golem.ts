@@ -1,5 +1,6 @@
 import { createStandardMaterial, createTube, physicsRaycast, setMeshVisible, vec3 } from '@babylonjs/lite'
-import { Entity, ManagedNode, registry } from '../index'
+import { ManagedNode, registry } from '../index'
+import { Enemy } from './index'
 import { Ability } from '../ability'
 import { model } from '../../render/models'
 
@@ -84,7 +85,7 @@ class GolemNode extends ManagedNode {
 }
 
 /** Slow and heavy: walks its own island toward you, punches up close, stomps anyone on the ground nearby. */
-export class Golem extends Entity {
+export class Golem extends Enemy {
   static lift = 2.2
   static k = { size: 1, lift: 2.2, reach: 2.8, health: 480, radius: 1.4, scrap: 8, head: { lift: 1.6, r: .55 }, blast: 1.8, stomp: { damage: 35, every: 2.6 } }
   k = (this.constructor as typeof Golem).k

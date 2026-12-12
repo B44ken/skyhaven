@@ -1,5 +1,6 @@
 import { addVec3, lengthVec3, physicsRaycast, scaleVec3, subtractVec3 } from '@babylonjs/lite'
-import { Entity, ManagedNode, registry } from '../index'
+import { ManagedNode, registry } from '../index'
+import { Enemy } from './index'
 import { Ability } from '../ability'
 import { find, model } from '../../render/models'
 import { BoltTurret } from './drone'
@@ -7,7 +8,7 @@ import { BoltTurret } from './drone'
 const LIFT = 1.6, AIM = 4
 
 /** Owner to the player's eye, if it's in range and nothing solid is in the way. */
-const sight = (e: Entity) => {
+const sight = (e: Enemy) => {
   const p = e.game.player
   if (!p) return
   const to = subtractVec3(p.eye(), e.pos), d = lengthVec3(to)
@@ -17,7 +18,7 @@ const sight = (e: Entity) => {
 }
 
 /** Glints while it aims, then hits if it still sees you. Break line of sight or shoot it and it starts over. */
-class Snipe extends Ability {
+class Snipe extends Ability<Enemy> {
   cooldown = 6
   lastUsed = Math.random() * 2 - 5
   charge = 0
@@ -64,8 +65,7 @@ class SniperNode extends ManagedNode {
 }
 
 /** Skyshot's sentinel turret: far off and anchored, you see the glint before you feel it. */
-export class Sniper extends Entity {
-  blast = 1
+export class Sniper extends Enemy {
   static lift = LIFT
   health = 120
   radius = .8
@@ -77,8 +77,7 @@ export class Sniper extends Entity {
 registry.Sniper = Sniper
 
 /** a fixed turret on the same mount: no long shot, but it fires leading bolts whenever it sees you */
-export class Sentinel extends Entity {
-  blast = 1
+export class Sentinel extends Enemy {
   static lift = LIFT
   health = 160
   radius = .8

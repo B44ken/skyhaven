@@ -6,6 +6,7 @@ import { commit, save } from '../game/save'
 import { say } from '../interface/hud'
 import { find, model } from '../render/models'
 import { Entity, ManagedNode, registry } from './index'
+import { Enemy } from './enemy'
 
 export type QuestDef = { name: string, spawns: string[], reward: number, brief: string, outro: string, beacons: Vec3[] }
 
@@ -37,13 +38,13 @@ class BeaconNode extends ManagedNode {
 }
 
 /** big, tough, harmless itself: sends its quest's spawns at you until it's shot down */
-export class Beacon extends Entity {
+export class Beacon extends Enemy {
   blast = 1.6
   health = 800
   radius = 1.6
   scrap = 12
   node: ManagedNode = new BeaconNode(this)
-  spawns: Entity[] = []
+  spawns: Enemy[] = []
   wait = 1
   quiet = 0
   sent = 0
@@ -69,7 +70,7 @@ export class Beacon extends Entity {
     for (let i = 0; i < n; i++) {
       const kind = this.kinds[this.sent++ % this.kinds.length], pos = this.spot(registry[kind].lift)
       if (!pos) continue
-      const e = new registry[kind](game, { pos, hunts: true })
+      const e = new registry[kind](game, { pos, hunts: true }) as Enemy
       game.add(e)
       this.spawns.push(e)
     }

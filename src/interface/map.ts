@@ -3,6 +3,7 @@
 import type { Game } from '../game'
 import { Beacon, Npc, next } from '../entity/quest'
 import { Pad } from '../entity/pad'
+import { Enemy } from '../entity/enemy'
 
 const RANGE = 140, NEAR = 60
 export const map = { open: false, waypoint: undefined as { x: number, z: number } | undefined }
@@ -29,7 +30,7 @@ const draw = (game: Game, g: CanvasRenderingContext2D, W: number, H: number, v: 
   }
   for (const e of game.entities) {
     if (e instanceof Pad) dot(e.pos.x, e.pos.z, mini ? 2 : Math.max(3, 1.5 * k / u), '#7eeaff')
-    else if (e.blast && !(e instanceof Beacon) && e.health > 0 && (!mini || Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) < NEAR)) dot(e.pos.x, e.pos.z, 2.2, '#ff4d5e')
+    else if (e instanceof Enemy && !(e instanceof Beacon) && e.health > 0 && (!mini || Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) < NEAR)) dot(e.pos.x, e.pos.z, 2.2, '#ff4d5e')
   }
   g.restore()
   // what you're after stays on the rim, so its direction always reads

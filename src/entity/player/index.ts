@@ -1,5 +1,6 @@
 import { lengthVec3, normalizeVec3, subtractVec3, vec3, type Vec3 } from '@babylonjs/lite'
 import { Entity, registry } from '../index'
+import type { Enemy } from '../enemy'
 import { Ability } from '../ability'
 import { Character } from '../body'
 import { CapsuleHitbox } from '../hitbox'
@@ -36,7 +37,7 @@ export class Player extends Entity {
 
   /** no game over yet: any quest under way is lost, and you're back at full health with a full mag at the start
    *  or the nearest beacon you've shot down for good, whichever is closer to where you went down */
-  die = () => {
+  die() {
     this.bank(this.combo.kills, this.combo.end())
     this.game.entities.forEach(e => e instanceof Npc && e.fail('You went down, and the beacons came back to full. Come and try again.'))
     const d = (a: Vec3) => lengthVec3(subtractVec3(a, this.pos))
@@ -74,7 +75,7 @@ export class Player extends Entity {
   paid = { text: '', at: -Infinity }
 
   /** a kill scores into the combo, refills energy and the air jump, and covers you through its blast */
-  kill = (e: Entity) => {
+  kill = (e: Enemy) => {
     const { x, y, z } = this.vel
     this.combo.kill({ scrap: e.scrap, weapon: this.weapon.name, speed: Math.hypot(x, y, z), dist: lengthVec3(subtractVec3(e.pos, this.pos)) })
     this.grace = Math.max(this.grace, .6)
@@ -98,6 +99,7 @@ export class Player extends Entity {
     if ((this.sinceHurt += dt) > DELAY) this.health = Math.min(maxHealth(), this.health + REGEN * dt)
     this.energy = Math.min(100, this.energy + (2 + 2 * skill('energy regen')) * dt)
     super.tick(dt)
+    if (this.health <= 0) return this.die()
     if (this.grounded && !was && fall > 7) (this.abilities.camera as Camera).feel({ shake: fall * .008, kick: .25 })
     // fell off the world: 25m under the lowest island
     if (this.pos.y < Math.min(-40, ...this.game.solids.map(s => s.min.y - 25))) this.die()

@@ -1,7 +1,8 @@
 // skyshot's fliers and what they share: chasing with a soft spacing, ramming, and leading bolts
-import { addToScene, addVec3, lengthVec3, normalizeVec3, scaleVec3, subtractVec3, vec3, type Vec3 } from '@babylonjs/lite'
+import { addVec3, lengthVec3, normalizeVec3, scaleVec3, subtractVec3, vec3, type Vec3 } from '@babylonjs/lite'
 import type { Game } from '../../game'
 import { Entity, ManagedNode, registry } from '../index'
+import { Enemy } from './index'
 import { Ability } from '../ability'
 import { find, model } from '../../render/models'
 
@@ -41,7 +42,6 @@ class BoltNode extends ManagedNode {
 export class Bolt extends Entity {
   life = 3
   node: ManagedNode = new BoltNode(this)
-  add = () => addToScene(this.game.device.scene, this.node.root)
 
   constructor(game: Game, props: { pos: Vec3, vel: Vec3 }) {
     super(game, props)
@@ -58,8 +58,8 @@ export class Bolt extends Entity {
 }
 
 /** a bolt at where the player will be, half a flight from now, when it's in range and sees them */
-export class BoltTurret extends Ability {
-  constructor(owner: Entity, public range: number, every: number) {
+export class BoltTurret extends Ability<Enemy> {
+  constructor(owner: Enemy, public range: number, every: number) {
     super(owner)
     this.cooldown = every
     this.lastUsed = owner.game.time - every + .5 + Math.random() // not the instant it spawns
@@ -157,8 +157,7 @@ class FlierNode extends ManagedNode {
   }
 }
 
-export class Flier extends Entity {
-  impulse = vec3(0, 0, 0)
+export class Flier extends Enemy {
   leash = 32
   speed = 14
   /** touch range for a ram: from its centre to your capsule */
@@ -169,7 +168,6 @@ export class Flier extends Entity {
 
 /** quick and fragile: chases you down and rams */
 export class Drone extends Flier {
-  blast = 1
   health = 80
   radius = .75
   scrap = 1

@@ -1,6 +1,7 @@
 import type { Vec3 } from '@babylonjs/lite'
 import { Entity, registry } from '../entity'
 import { Boom } from '../entity/boom'
+import { Enemy } from '../entity/enemy'
 import '../entity/enemy/drone'
 import '../entity/enemy/golem'
 import '../entity/enemy/mine'
@@ -18,8 +19,6 @@ import world from '../world/world.json'
 import { Device } from './device'
 import { Sky } from './sky'
 import '../world/kinds'
-
-const RESPAWN = 20
 
 export class Game {
     device = new Device()
@@ -57,15 +56,14 @@ export class Game {
     /** things to do once time passes at */
     later: { at: number, run: () => void }[] = []
 
-    /** an entity from the world file, remembered so a killed enemy comes back at home RESPAWN s later, as in skyshot */
+    /** an entity from the world file; an enemy remembers it, to come back home after it's killed */
     spawn = (props: { type: string }) => {
         const e = new registry[props.type](this, structuredClone(props))
-        e.from = props
+        if (e instanceof Enemy) e.from = props
         this.add(e)
     }
 
     remove = (e: Entity) => {
-        if (e.from && e.blast && e.health <= 0) this.later.push({ at: this.time + RESPAWN, run: () => this.spawn(e.from!) })
         this.entities = this.entities.filter(x => x != e)
         if (e == this.player) this.player = undefined
         e.dispose()

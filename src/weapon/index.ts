@@ -1,5 +1,5 @@
 import { addVec3, createTransformNode, crossVec3, decomposeMat4, dotVec3, lengthVec3, normalizeVec3, physicsRaycast, scaleVec3, setMeshVisible, subtractVec3, vec3, type Vec3 } from '@babylonjs/lite'
-import type { Entity } from '../entity'
+import { Enemy } from '../entity/enemy'
 import type { Camera } from '../entity/player/camera'
 import type { Player } from '../entity/player'
 import { find, model } from '../render/models'
@@ -95,7 +95,7 @@ export class Weapon {
     const { player, camera, gun } = this, { range, cone } = gun.melee!, eye = camera.eyePos(), f = camera.dir()
     const dmg = gun.dmg + 3 * lengthVec3(player.vel)
     for (const e of [...player.game.entities]) {
-      if (!e.blast || e.health <= 0) continue
+      if (!(e instanceof Enemy) || e.health <= 0) continue
       const d = subtractVec3(e.pos, eye), l = lengthVec3(d)
       if (l < range + e.radius && dotVec3(d, f) / l > cone && !blocked(player.game, eye, addVec3(eye, scaleVec3(d, Math.max(0, l - .6) / l)))) dealt(e, dmg, false), e.hurt(dmg, eye)
     }
@@ -133,13 +133,13 @@ export class Weapon {
     this.heat += gun.bloom
     camera.feel(gun)
     // a headshot pellet counts twice; the nearest pellet on a target sets its range
-    const hits = new Map<Entity, number>(), range = new Map<Entity, number>(), heads = new Set<Entity>()
+    const hits = new Map<Enemy, number>(), range = new Map<Enemy, number>(), heads = new Set<Enemy>()
     for (let i = 0; i < gun.pellets; i++) {
       const d = normalizeVec3(addVec3(f, addVec3(scaleVec3(r, tri() * spread), scaleVec3(u, tri() * spread))))
       // enemy hitboxes are triggers, which rays skip unless asked; anything else a ray meets just stops the pellet
       const ray = physicsRaycast(game.device.physics, addVec3(eye, d), addVec3(eye, scaleVec3(d, 600)), { shouldHitTriggers: true })
-      let t = ray.hasHit ? ray.hitDistance + 1 : Infinity, e = ray.hasHit ? game.entities.find(e => e.blast && e.hitbox?.body === ray.body) : undefined, head = false
-      for (const q of game.entities) if (q.head) {
+      let t = ray.hasHit ? ray.hitDistance + 1 : Infinity, e = ray.hasHit ? game.entities.find((e): e is Enemy => e instanceof Enemy && e.hitbox?.body === ray.body) : undefined, head = false
+      for (const q of game.entities) if (q instanceof Enemy && q.head) {
         const th = raySphere(eye, d, addVec3(q.pos, vec3(0, q.head.lift, 0)), q.head.r)
         if (th < t) t = th, e = q, head = true
       }
@@ -151,7 +151,7 @@ export class Weapon {
     // each pellet nudges what it hits along the shot
     for (const [e, n] of hits) {
       const d = n * gun.dmg * falloff(range.get(e)!)
-      if ('impulse' in e) e.impulse = addVec3(e.impulse as Vec3, scaleVec3(f, n * .5))
+      e.impulse = addVec3(e.impulse, scaleVec3(f, n * .5))
       dealt(e, d, heads.has(e))
       e.hurt(d)
     }

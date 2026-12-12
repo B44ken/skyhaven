@@ -1,4 +1,4 @@
-import { addToScene, type EngineContext, type Mesh, type SceneNode } from '@babylonjs/lite'
+import { type EngineContext, type Mesh, type SceneNode } from '@babylonjs/lite'
 import type { Game } from '../game'
 import { propModel } from '../render/props'
 import { at, hex, mat, mix, rng, Soup } from '../render/soup'
@@ -67,7 +67,6 @@ export class Prop extends Entity {
   }
 
   // no hitbox: scenery can't be shot
-  add = () => addToScene(this.game.device.scene, this.node.root)
   tick(dt: number) { this.node.tick(dt) }
 }
 
