@@ -156,8 +156,11 @@ export class Weapon {
     }
     camera.zoom = this.scoped ? gun.zoom : 1
     this.view.follow(camera.freecam)
-    const k = camera.kick * .2, f = camera.dir()
-    this.root.position.set(p.x - f.x * k, p.y - f.y * k, p.z - f.z * k)
+    // skyshot's viewmodel feel: kicked back along the view, a walking sway, lag behind the mouse, and a dip while falling
+    const f = camera.dir(), r = vec3(-Math.cos(camera.yaw), 0, -Math.sin(camera.yaw)), u = crossVec3(f, r), v = this.player.vel
+    const walk = Math.min(1, Math.hypot(v.x, v.z) / 6), side = Math.sin(camera.bobT * .6) * .02 * walk, up = Math.abs(Math.cos(camera.bobT * .6)) * .02 * walk
+    const k = -camera.kick * .2, sx = camera.sway.x * .0015 + side, sy = camera.sway.y * .0013 - up - Math.min(.06, Math.max(0, -v.y) * .004)
+    this.root.position.set(p.x + f.x * k + r.x * sx + u.x * sy, p.y + f.y * k + r.y * sx + u.y * sy, p.z + f.z * k + r.z * sx + u.z * sy)
     this.root.rotationQuaternion.set(q.x, q.y, q.z, q.w)
     this.pose(time)
   }

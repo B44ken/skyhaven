@@ -4,6 +4,7 @@ import { Npc, next } from '../entity/quest'
 import { FADE, HOLD, hits } from '../game/feedback'
 import { prefs } from '../game/settings'
 import { map, maps } from './map'
+import { tutorial } from '../game/tutorial'
 import type { Camera } from '../entity/player/camera'
 import type { Vec3 } from '@babylonjs/lite'
 
@@ -42,7 +43,9 @@ export const hud = (game: Game) => {
     hp.textContent = `${Math.ceil(p.health)} hp · ${Math.floor(p.energy)} energy · ${save.scrap} scrap`
     // quests under way; with none, the giver the route sends you to
     const npcs = game.entities.filter(e => e instanceof Npc), busy = npcs.filter(n => n.quest && n.state.stage != 'offer'), to = next(game)
-    goal.textContent = (busy.length ? busy : to ? [to] : []).map(n => n.objective()).join('\n')
+    // the first quest under way carries the tutorial
+    const first = npcs[0], learning = first?.state.i == 0 && first.state.stage == 'go' ? tutorial(p) : ''
+    goal.textContent = [learning, ...(busy.length ? busy : to ? [to] : []).map(n => n.objective())].filter(Boolean).join('\n')
     const near = npcs.find(n => n.near)
     prompt.textContent = near ? `E · talk to the ${near.name}` : ''
     // the combo running, its last kill's bonuses, then what it paid for a moment after
