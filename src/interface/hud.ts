@@ -3,6 +3,7 @@ import { save } from '../game/save'
 import { Npc, next } from '../entity/quest'
 import { FADE, HOLD, hits } from '../game/feedback'
 import { prefs } from '../game/settings'
+import { map, maps } from './map'
 import type { Camera } from '../entity/player/camera'
 import type { Vec3 } from '@babylonjs/lite'
 
@@ -27,12 +28,14 @@ export const say = (text: string) => {
 /** Health, energy, scrap, quest objectives, the talk prompt, the combo, ammo, a crosshair ring sized to the current spread,
  *  the hitmarker, where a hit came from and damage numbers. Returns the per-tick draw. */
 export const hud = (game: Game) => {
-  const el = Object.assign(document.createElement('div'), { id: 'hud', innerHTML: '<i></i><b></b><em></em><span class=goal></span><span class=prompt></span><span class=combo></span><s>✕</s><u></u>' })
-  const [ring, ammo, hp, goal, prompt, combo, mark, hurt] = el.children as unknown as HTMLElement[], nums = new Map<object, HTMLElement>()
+  const el = Object.assign(document.createElement('div'), { id: 'hud', innerHTML: '<i></i><b></b><em></em><span class=goal></span><span class=prompt></span><span class=combo></span><s>✕</s><u></u><span class=way></span>' })
+  const [ring, ammo, hp, goal, prompt, combo, mark, hurt, way] = el.children as unknown as HTMLElement[], nums = new Map<object, HTMLElement>()
   document.body.append(el, line)
+  const drawMaps = maps(game, el)
   return () => {
     const w = game.player?.weapon
     if ((el.hidden = !w) || !w) return
+    drawMaps()
     const r = Math.tan(w.spread()) / Math.tan(w.camera.freecam.fov / 2) * innerHeight / 2
     ring.style.width = ring.style.height = `${2 * Math.max(r, 3) * prefs.crosshair}px`
     const p = game.player!
@@ -48,6 +51,10 @@ export const hud = (game: Game) => {
     combo.style.opacity = c.kills ? `${.4 + .6 * c.fill}` : '1'
     ammo.textContent = w.gun.melee ? '' : w.reloading ? 'reloading' : `${w.mag} / ${w.reserve}`
     mark.hidden = game.time - hits.at > .11
+    // the waypoint you dropped on the map, with how far it is
+    const wp = map.waypoint, at = wp && project(p.camera, { x: wp.x, y: p.pos.y, z: wp.z } as Vec3)
+    way.hidden = !at
+    if (wp && at) way.textContent = `◆ ${Math.round(Math.hypot(wp.x - p.pos.x, wp.z - p.pos.z))} m`, way.style.translate = `calc(${at.x}px - 50%) ${at.y}px`
     const since = game.time - p.hurtFrom.at
     hurt.hidden = since > .7
     hurt.style.opacity = `${1 - since / .7}`

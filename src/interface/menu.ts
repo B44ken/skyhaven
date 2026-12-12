@@ -1,5 +1,6 @@
 import type { Game } from '../game'
 import { shop } from './shop'
+import { map } from './map'
 import { DEFAULTS, keep, prefs, ROWS } from '../game/settings'
 
 /** a slider or a checkbox per setting, saved as you change it */
@@ -25,8 +26,9 @@ export const menu = (game: Game) => {
   el.onmousedown = e => e.target == el && game.device.canvas.requestPointerLock()
   document.body.append(el)
   const sync = () => {
-    el.hidden = !(game.paused = document.pointerLockElement != game.device.canvas)
-    if (game.paused) s.draw()
+    game.paused = document.pointerLockElement != game.device.canvas
+    el.hidden = !game.paused || map.open
+    if (!el.hidden) s.draw()
   }
   document.addEventListener('pointerlockchange', sync)
   sync()
