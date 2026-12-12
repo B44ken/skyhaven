@@ -1,9 +1,8 @@
-import { addVec3, decomposeMat4, physicsRaycast, scaleVec3 } from '@babylonjs/lite'
+import { addVec3, createTransformNode, decomposeMat4, physicsRaycast, scaleVec3 } from '@babylonjs/lite'
 import { Ability } from '../entity/ability'
-import { Entity, ManagedNode } from '../entity/index'
 import { Camera } from '../entity/player/camera'
 import type { Player } from '../entity/player'
-import { akModel } from '../render/models'
+import { model } from '../render/models'
 import { WeaponView } from './view'
 
 export class ShootHitscan extends Ability {
@@ -20,30 +19,27 @@ export class ShootHitscan extends Ability {
     const ray = physicsRaycast(this.owner.game.device.physics,
       addVec3(eye, scaleVec3(dir, 1)), addVec3(eye, scaleVec3(dir, 600)))
 
-    const hit = this.owner.game.entities.find(e => e.hitbox?.body === ray.body)
-    if (hit) hit.health -= this.damage
+    this.owner.game.entities.find(e => e.hitbox?.body === ray.body)?.hurt(this.damage)
   }
 }
 
-export class Weapon extends Entity {
-  player: Player
-  node: ManagedNode = new ManagedNode(this)
+export class Weapon {
+  root = createTransformNode('weapon')
+  shoot: ShootHitscan
   view: WeaponView
 
-  constructor(player: Player) {
-    super(player.game, {})
-    this.player = player
-    this.abilities = { shoot: new ShootHitscan(player) }
-    this.node.child(akModel())
-    this.view = new WeaponView(player.game.device.scene, this.node.root)
+  constructor(public player: Player) {
+    this.shoot = new ShootHitscan(player)
+    this.root.children.push(model('ak'))
+    this.view = new WeaponView(player.game.device.scene, this.root)
   }
 
-  tick(dt: number) {
-    const camera = this.player.abilities.camera as Camera
-    this.pos = camera.eyePos()
-    this.view.follow(camera.freecam)
-    super.tick(dt)
+  tick = () => {
+    const camera = this.player.abilities.camera as Camera, p = camera.eyePos()
     const q = decomposeMat4(camera.freecam.worldMatrix).rotation
-    this.node.root.rotationQuaternion.set(q.x, q.y, q.z, q.w)
+    this.view.follow(camera.freecam)
+    this.shoot.tick()
+    this.root.position.set(p.x, p.y, p.z)
+    this.root.rotationQuaternion.set(q.x, q.y, q.z, q.w)
   }
 }

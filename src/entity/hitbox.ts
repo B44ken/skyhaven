@@ -6,7 +6,6 @@ import type { Entity } from './index'
 
 export class Hitbox {
     body?: PhysicsBody
-    bottom = () => 0
     constructor(public owner: Entity) {}
     dispose = () => {}
 }
@@ -26,7 +25,6 @@ export class SphereHitbox extends Hitbox {
     }
 
     dispose = () => removePhysicsBody(this.owner.game.device.physics, this.body!)
-    bottom = () => this.radius
 }
 
 export class CapsuleHitbox extends Hitbox {
@@ -37,5 +35,4 @@ export class CapsuleHitbox extends Hitbox {
     body = this.cc.getBody()
 
     dispose = () => this.cc.dispose()
-    bottom = () => this.height / 2
 }

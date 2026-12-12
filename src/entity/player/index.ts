@@ -20,7 +20,7 @@ export class Player extends Entity {
 
   tick(dt: number) {
     super.tick(dt)
-    this.weapon.tick(dt)
+    this.weapon.tick()
   }
 }
 

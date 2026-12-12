@@ -1,7 +1,8 @@
-import { vec3, SceneNode, createTransformNode, addVec3, scaleVec3, addToScene, removeFromScene, physicsRaycast } from '@babylonjs/lite'
+import { vec3, SceneNode, createTransformNode, addVec3, scaleVec3, addToScene, removeFromScene } from '@babylonjs/lite'
 import type { Ability } from './ability'
 import { Hitbox, SphereHitbox } from './hitbox'
-import { Game } from '../game'
+import type { Game } from '../game'
+import { emit } from '../game/events'
 
 export class ManagedNode {
   root: SceneNode
@@ -23,6 +24,7 @@ export class ManagedNode {
 }
 
 export class Entity {
+  type = ''
   static = false
   grounded = false
   health = 1
@@ -38,14 +40,14 @@ export class Entity {
   }
 
   tick(dt: number) {
-    const bottom = this.pos.y - (this.hitbox?.bottom() ?? 1)
-    this.grounded = physicsRaycast(this.game.device.physics,
-      vec3(this.pos.x, bottom + 0.01, this.pos.z),
-      vec3(this.pos.x, bottom - 0.15, this.pos.z)).hasHit
     this.pos = addVec3(this.pos, scaleVec3(this.vel, dt))
     Object.values(this.abilities).forEach(a => a.tick(dt))
     if(this.health <= 0) this.die()
     this.node?.tick(dt)
+  }
+
+  hurt = (n: number) => {
+    if (this.health > 0 && (this.health -= n) <= 0) emit({ kind: 'kill', what: this.type })
   }
 
   die = () => this.remove()
