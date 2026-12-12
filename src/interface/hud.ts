@@ -2,6 +2,7 @@ import type { Game } from '../game'
 import { save } from '../game/save'
 import { Npc, next } from '../entity/quest'
 import { FADE, HOLD, hits } from '../game/feedback'
+import { prefs } from '../game/settings'
 import type { Camera } from '../entity/player/camera'
 import type { Vec3 } from '@babylonjs/lite'
 
@@ -33,7 +34,7 @@ export const hud = (game: Game) => {
     const w = game.player?.weapon
     if ((el.hidden = !w) || !w) return
     const r = Math.tan(w.spread()) / Math.tan(w.camera.freecam.fov / 2) * innerHeight / 2
-    ring.style.width = ring.style.height = `${2 * Math.max(r, 3)}px`
+    ring.style.width = ring.style.height = `${2 * Math.max(r, 3) * prefs.crosshair}px`
     const p = game.player!
     hp.textContent = `${Math.ceil(p.health)} hp · ${Math.floor(p.energy)} energy · ${save.scrap} scrap`
     // quests under way; with none, the giver the route sends you to

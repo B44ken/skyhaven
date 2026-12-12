@@ -18,6 +18,8 @@ import world from '../world/world.json'
 import { Device } from './device'
 import { Sky } from './sky'
 
+const RESPAWN = 20
+
 export class Game {
     device = new Device()
     input = new Input(this.device.canvas)
@@ -36,6 +38,7 @@ export class Game {
     tick = (dt: number) => {
         if (this.paused) return this.input.clear()
         this.time += dt
+        this.later = this.later.filter(l => l.at > this.time || void l.run())
         this.entities.forEach(e => e.tick(dt))
         this.draw()
         this.input.clear()
@@ -50,7 +53,18 @@ export class Game {
         if (!ent.static) this.entities.push(ent)
     }
 
+    /** things to do once time passes at */
+    later: { at: number, run: () => void }[] = []
+
+    /** an entity from the world file, remembered so a killed enemy comes back at home RESPAWN s later, as in skyshot */
+    spawn = (props: { type: string }) => {
+        const e = new registry[props.type](this, structuredClone(props))
+        e.from = props
+        this.add(e)
+    }
+
     remove = (e: Entity) => {
+        if (e.from && e.blast && e.health <= 0) this.later.push({ at: this.time + RESPAWN, run: () => this.spawn(e.from!) })
         this.entities = this.entities.filter(x => x != e)
         if (e == this.player) this.player = undefined
         e.dispose()
@@ -60,7 +74,7 @@ export class Game {
         await this.device.start()
         new Sky(this.device.scene)
         menu(this)
-        world.entities.forEach(ent => this.add(new registry[ent.type](this, ent)))
+        world.entities.forEach(this.spawn)
         await this.device.run(this.tick)
         return this
     }

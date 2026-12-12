@@ -1,5 +1,5 @@
 // skyshot's launch pads: standing on one flings you along dir at speed, and up at up (both authored at gravity 25)
-import { vec3, type Vec3 } from '@babylonjs/lite'
+import { addToScene, vec3, type Vec3 } from '@babylonjs/lite'
 import type { Game } from '../game'
 import { Entity, ManagedNode, registry } from './index'
 import { model } from '../render/models'
@@ -17,7 +17,8 @@ class PadNode extends ManagedNode {
 }
 
 export class Pad extends Entity {
-  static = true
+  // ticked, but nothing to shoot
+  add = () => addToScene(this.game.device.scene, this.node.root)
   cd = 0
   dir: Vec3
   size: number[]

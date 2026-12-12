@@ -1,6 +1,7 @@
 import { createFreeCamera, type FreeCamera, type SceneContext, type Vec3, vec3 } from '@babylonjs/lite'
 import { Ability } from '../ability'
 import type { Player } from './index'
+import { prefs } from '../../game/settings'
 
 export class Camera extends Ability {
   freecam: FreeCamera
@@ -8,7 +9,7 @@ export class Camera extends Ability {
   pitch = 0
   sens = .0011
   eye = .67
-  fov = 120 * Math.PI / 180
+  get fov() { return prefs.fov * Math.PI / 180 }
   zoom = 1
   // view punches, 0..~1 each, the strongest pending one wins; they wear off on their own
   shake = 0
@@ -23,9 +24,9 @@ export class Camera extends Ability {
   }
 
   look(dx: number, dy: number) {
-    const s = this.sens / this.zoom
+    const s = this.sens * prefs.sensitivity / this.zoom
     this.yaw -= dx * s
-    this.pitch = Math.max(-1.57, Math.min(1.57, this.pitch - dy * s))
+    this.pitch = Math.max(-1.57, Math.min(1.57, this.pitch - dy * s * (prefs.invertY ? -1 : 1)))
   }
 
   forward = () => ({ x: Math.sin(this.yaw), z: -Math.cos(this.yaw) } )
@@ -55,7 +56,7 @@ export class Camera extends Ability {
   }
 
   update(pos: Vec3) {
-    const a = this.shake * .12, j = () => (Math.random() * 2 - 1) * a
+    const a = this.shake * .12 * prefs.shake, j = () => (Math.random() * 2 - 1) * a
     const cp = Math.cos(this.pitch), x = pos.x + j(), y = pos.y + this.eye + j(), z = pos.z + j()
     this.freecam.position.set(x, y, z)
     this.freecam.target.set(x + Math.sin(this.yaw) * cp, y + Math.sin(this.pitch), z - Math.cos(this.yaw) * cp)

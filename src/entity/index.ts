@@ -42,6 +42,8 @@ export class Entity {
   node!: ManagedNode
   hitbox?: Hitbox
   bar?: Bar
+  /** its entry in the world file, if it came from there */
+  from?: { type: string }
   abilities: Record<string, Ability> = {}
 
   constructor(public game: Game, props: Record<string, any>) {

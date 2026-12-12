@@ -1,5 +1,5 @@
 // skyshot's orbs: bob in place, heal 25 and fill energy on touch, back after RESPAWN seconds
-import { lengthVec3, setMeshVisible, subtractVec3, vec3, type Vec3 } from '@babylonjs/lite'
+import { addToScene, lengthVec3, setMeshVisible, subtractVec3, vec3, type Vec3 } from '@babylonjs/lite'
 import type { Game } from '../game'
 import { Entity, ManagedNode, registry } from './index'
 import { maxHealth } from './player'
@@ -18,7 +18,8 @@ class PickupNode extends ManagedNode {
 }
 
 export class Pickup extends Entity {
-  static = true
+  // ticked, but nothing to shoot
+  add = () => addToScene(this.game.device.scene, this.node.root)
   back = 0
   phase = Math.random() * 7
   home: Vec3
