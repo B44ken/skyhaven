@@ -29,8 +29,8 @@ export const say = (text: string) => {
 /** Health, energy, scrap, quest objectives, the talk prompt, the combo, ammo, a crosshair ring sized to the current spread,
  *  the hitmarker, where a hit came from and damage numbers. Returns the per-tick draw. */
 export const hud = (game: Game) => {
-  const el = Object.assign(document.createElement('div'), { id: 'hud', innerHTML: '<i></i><b></b><em></em><span class=goal></span><span class=prompt></span><span class=combo></span><s>✕</s><u></u><span class=way></span>' })
-  const [ring, ammo, hp, goal, prompt, combo, mark, hurt, way] = el.children as unknown as HTMLElement[], nums = new Map<object, HTMLElement>()
+  const el = Object.assign(document.createElement('div'), { id: 'hud', innerHTML: '<i></i><b></b><em></em><span class=goal></span><span class=prompt></span><span class=combo></span><s>✕</s><u></u><span class=way></span><p class=scope></p>' })
+  const [ring, ammo, hp, goal, prompt, combo, mark, hurt, way, scope] = el.children as unknown as HTMLElement[], nums = new Map<object, HTMLElement>()
   document.body.append(el, line)
   const drawMaps = maps(game, el)
   return () => {
@@ -54,6 +54,8 @@ export const hud = (game: Game) => {
     combo.style.opacity = c.kills ? `${.4 + .6 * c.fill}` : '1'
     ammo.textContent = w.gun.melee ? '' : w.reloading ? 'reloading' : `${w.mag} / ${w.reserve}`
     mark.hidden = game.time - hits.at > .11
+    // a gun with no rear sight is a real scope: look through it
+    scope.hidden = !w.scoped || w.irons
     // the waypoint you dropped on the map, with how far it is
     const wp = map.waypoint, at = wp && project(p.camera, { x: wp.x, y: p.pos.y, z: wp.z } as Vec3)
     way.hidden = !at

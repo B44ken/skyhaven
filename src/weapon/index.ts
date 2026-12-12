@@ -14,6 +14,13 @@ import { dealt } from '../game/feedback'
 const RECOVER = .16, PROP = .8
 // a lunge costs this much energy; a swing animates over SWING s
 const LUNGE = 40, SWING = .3
+// v turned by unit quaternion q
+type Quat = { x: number, y: number, z: number, w: number }
+const turn = (v: Vec3, { x, y, z, w }: Quat) => {
+  const tx = 2 * (y * v.z - z * v.y), ty = 2 * (z * v.x - x * v.z), tz = 2 * (x * v.y - y * v.x)
+  return vec3(v.x + w * tx + y * tz - z * ty, v.y + w * ty + z * tx - x * tz, v.z + w * tz + x * ty - y * tx)
+}
+const unturn = (v: Vec3, q: Quat) => turn(v, { x: -q.x, y: -q.y, z: -q.z, w: q.w })
 const tri = () => (Math.random() + Math.random() + Math.random() - 1.5) / 1.5
 // damage by range: 1x to 40m, .4x at 100m, .2x from 200m on
 const falloff = (d: number) => d <= 40 ? 1 : d <= 100 ? 1 - .6 * (d - 40) / 60 : d >= 200 ? .2 : .4 - .2 * (d - 100) / 100
@@ -35,6 +42,8 @@ export class Weapon {
   last = -Infinity
   reloading = 0
   lunged = -Infinity
+  /** 0 at the hip, 1 down the sights: eases over while scoped with a gun that has a rear sight */
+  aim = 0
 
   constructor(public player: Player) {
     this.root.children.push(...Object.values(this.models))
@@ -64,7 +73,10 @@ export class Weapon {
   }
 
   get camera() { return this.player.abilities.camera as Camera }
-  get scoped() { return !this.reloading && !this.gun.melee && this.player.game.input.held.has('Mouse2') }
+  /** guns that zoom scope on right click */
+  get scoped() { return !this.reloading && this.gun.zoom > 1 && this.player.game.input.held.has('Mouse2') }
+  /** a rear sight to line up; without one a zooming gun has a real scope */
+  get irons() { return !!find(this.models[this.name], 'sight') }
 
   spread = () => (this.gun.spread + this.heat) * (this.scoped ? .5 : 1)
 
@@ -159,8 +171,17 @@ export class Weapon {
     // skyshot's viewmodel feel: kicked back along the view, a walking sway, lag behind the mouse, and a dip while falling
     const f = camera.dir(), r = vec3(-Math.cos(camera.yaw), 0, -Math.sin(camera.yaw)), u = crossVec3(f, r), v = this.player.vel
     const walk = Math.min(1, Math.hypot(v.x, v.z) / 6), side = Math.sin(camera.bobT * .6) * .02 * walk, up = Math.abs(Math.cos(camera.bobT * .6)) * .02 * walk
-    const k = -camera.kick * .2, sx = camera.sway.x * .0015 + side, sy = camera.sway.y * .0013 - up - Math.min(.06, Math.max(0, -v.y) * .004)
-    this.root.position.set(p.x + f.x * k + r.x * sx + u.x * sy, p.y + f.y * k + r.y * sx + u.y * sy, p.z + f.z * k + r.z * sx + u.z * sy)
+    // scoped, the rear sight slides onto the view's centre line (sway and bob mostly settle); a real scope drops the gun away
+    const sight = find(this.models[this.name], 'sight'), a = this.aim += ((this.scoped && sight ? 1 : 0) - this.aim) * Math.min(1, 14 * dt), h = 1 - a * .85
+    let o = vec3(0, 0, 0)
+    if (sight && a > .001) {
+      // the sight from the gun's root, in the gun's own frame (last frame's matrices, both from the same frame)
+      const root = decomposeMat4(this.root.worldMatrix), rel = unturn(subtractVec3(decomposeMat4(sight.worldMatrix).translation, root.translation), root.rotation)
+      o = turn(vec3(-rel.x * a, -(rel.y + .03) * a, 0), q)
+    }
+    const k = -camera.kick * .2 * h, sx = (camera.sway.x * .0015 + side) * h
+    const sy = (camera.sway.y * .0013 - up - Math.min(.06, Math.max(0, -v.y) * .004)) * h - (this.scoped && !sight ? 3 : 0)
+    this.root.position.set(p.x + f.x * k + r.x * sx + u.x * sy + o.x, p.y + f.y * k + r.y * sx + u.y * sy + o.y, p.z + f.z * k + r.z * sx + u.z * sy + o.z)
     this.root.rotationQuaternion.set(q.x, q.y, q.z, q.w)
     this.pose(time)
   }
