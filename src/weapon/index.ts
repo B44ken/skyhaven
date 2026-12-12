@@ -27,6 +27,8 @@ export class Weapon {
   get camera() { return this.player.abilities.camera as Camera }
   get scoped() { return !this.reloading && this.player.game.input.held.has('Mouse2') }
 
+  spread = () => (this.gun.spread + this.heat) * (this.scoped ? .5 : 1)
+
   reload = () => {
     if (!this.reloading && this.mag < this.gun.mag && this.reserve > 0) this.reloading = this.gun.reload
   }
@@ -34,7 +36,7 @@ export class Weapon {
   fire = () => {
     const { game } = this.player, { gun, camera } = this, eye = camera.eyePos()
     const f = camera.dir(), r = vec3(Math.cos(camera.yaw), 0, Math.sin(camera.yaw)), u = crossVec3(r, f)
-    const spread = (gun.spread + this.heat) * (this.scoped ? .5 : 1)
+    const spread = this.spread()
     this.last = game.time
     this.mag--
     this.heat += gun.bloom

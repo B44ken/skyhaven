@@ -3,7 +3,9 @@ import '../entity/enemy/mine'
 import '../entity/enemy/spawner'
 import '../entity/island'
 import { Player } from '../entity/player'
+import { hud } from '../interface/hud'
 import { Input } from '../interface/input'
+import { menu } from '../interface/menu'
 import world from '../world/world.json'
 import { Device } from './device'
 import { Sky } from './sky'
@@ -15,15 +17,17 @@ export class Game {
     player?: Player
     time = 0
     paused = false
+    draw = hud(this)
 
     constructor() {
         (globalThis as any).game = this
     }
 
     tick = (dt: number) => {
-        if (this.paused) return
+        if (this.paused) return this.input.clear()
         this.time += dt
         this.entities.forEach(e => e.tick(dt))
+        this.draw()
         this.input.clear()
     }
 
@@ -42,6 +46,7 @@ export class Game {
     start = async () => {
         await this.device.start()
         new Sky(this.device.scene)
+        menu(this)
         world.entities.forEach(ent => this.add(new registry[ent.type](this, ent)))
         await this.device.run(this.tick)
         return this
