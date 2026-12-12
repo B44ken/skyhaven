@@ -8,17 +8,20 @@ export class Camera extends Ability {
   pitch = 0
   sens = 0.001
   eye = 1
+  fov = 1.8
+  zoom = 1
 
   constructor(owner: Player, scene: SceneContext) {
     super(owner)
     this.freecam = scene.camera = createFreeCamera(vec3(0, 0, 0), vec3(0, 0, 1))
-    this.freecam.fov = 1.8
+    this.freecam.fov = this.fov
     this.freecam.nearPlane = 0.01
   }
 
   look(dx: number, dy: number) {
-    this.yaw -= dx * this.sens
-    this.pitch = Math.max(-1.57, Math.min(1.57, this.pitch - dy * this.sens))
+    const s = this.sens / this.zoom
+    this.yaw -= dx * s
+    this.pitch = Math.max(-1.57, Math.min(1.57, this.pitch - dy * s))
   }
 
   forward = () => ({ x: Math.sin(this.yaw), z: -Math.cos(this.yaw) } )
@@ -32,6 +35,7 @@ export class Camera extends Ability {
   tick() {
     const { look } = this.owner.game.input
     this.look(look.x, look.y)
+    this.freecam.fov = this.fov / this.zoom
     this.update(this.owner.pos)
   }
 
