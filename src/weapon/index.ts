@@ -1,51 +1,166 @@
-import { addVec3, decomposeMat4, physicsRaycast, scaleVec3 } from '@babylonjs/lite'
-import { Ability } from '../entity/ability'
-import { Entity, ManagedNode } from '../entity/index'
-import { Input } from '../interface/input'
-import { Camera } from '../entity/player/camera'
+import { addVec3, createTransformNode, crossVec3, decomposeMat4, dotVec3, lengthVec3, normalizeVec3, physicsRaycast, scaleVec3, setMeshVisible, subtractVec3, vec3, type Vec3 } from '@babylonjs/lite'
+import type { Entity } from '../entity'
+import type { Camera } from '../entity/player/camera'
 import type { Player } from '../entity/player'
-import { akModel } from '../render/models'
+import { find, model } from '../render/models'
+import { blocked } from '../entity/enemy/drone'
+import { commit, save } from '../game/save'
+import { guns, type Gun, type GunName } from './guns'
 import { WeaponView } from './view'
+import { Rocket } from './rocket'
 
-export class ShootHitscan extends Ability {
-  damage = 1
-  cooldown = 0.34
-
-  tick() {
-    const input = this.owner.abilities.input as Input
-    if (input.held.has('Mouse0')) this.useSafe()
-  }
-
-  use() {
-    const camera = this.owner.abilities.camera as Camera
-    const eye = camera.eyePos(), dir = camera.dir()
-    const ray = physicsRaycast(this.owner.game.device.physics,
-      addVec3(eye, scaleVec3(dir, 1)), addVec3(eye, scaleVec3(dir, 600)), { shouldHitTriggers: true }) // enemy hitboxes are triggers
-
-    const hit = this.owner.game.entities.find(e => e.hitbox?.body === ray.body)
-    if (hit) hit.health -= this.damage
-  }
+// bloom wears off at RECOVER rad/s plus PROP of what's built up, so a long spray drains within a reload
+const RECOVER = .16, PROP = .8
+// a lunge costs this much energy; a swing animates over SWING s
+const LUNGE = 40, SWING = .3
+const tri = () => (Math.random() + Math.random() + Math.random() - 1.5) / 1.5
+// damage by range: 1x to 40m, .4x at 100m, .2x from 200m on
+const falloff = (d: number) => d <= 40 ? 1 : d <= 100 ? 1 - .6 * (d - 40) / 60 : d >= 200 ? .2 : .4 - .2 * (d - 100) / 100
+const raySphere = (o: Vec3, d: Vec3, c: Vec3, r: number) => {
+  const oc = subtractVec3(o, c), b = dotVec3(oc, d), h = b * b - dotVec3(oc, oc) + r * r, t = -b - Math.sqrt(h)
+  return h >= 0 && t > 0 ? t : Infinity
 }
 
-export class Weapon extends Entity {
-  player: Player
-  node: ManagedNode = new ManagedNode(this)
+export class Weapon {
+  root = createTransformNode('weapon')
   view: WeaponView
+  models = Object.fromEntries(Object.keys(guns).map(n => [n, model(n)]))
+  mags: Record<string, number> = {}
+  name = save.gun as GunName
+  gun: Gun = guns[this.name]
+  mag = this.gun.mag
+  reserve = save.ammo[this.name] ?? this.gun.mag * this.gun.refills
+  heat = 0
+  last = -Infinity
+  reloading = 0
+  lunged = -Infinity
 
-  constructor(player: Player) {
-    super(player.game, {})
-    this.player = player
-    this.abilities = { shoot: new ShootHitscan(player) }
-    this.node.child(akModel())
-    this.view = new WeaponView(player.game.device.scene, this.node.root)
+  constructor(public player: Player) {
+    this.root.children.push(...Object.values(this.models))
+    this.view = new WeaponView(player.game.device.scene, this.root)
+    this.equip(this.name)
   }
 
-  tick(dt: number) {
-    const camera = this.player.abilities.camera as Camera
-    this.pos = camera.eyePos()
-    this.view.follow(camera.freecam)
-    super.tick(dt)
+  /** Keep the current gun's spare rounds in the save. */
+  stash = () => { save.ammo[this.name] = this.reserve }
+
+  equip = (name: GunName) => {
+    this.stash()
+    this.mags[this.name] = this.mag
+    this.gun = guns[this.name = save.gun = name]
+    this.mag = this.mags[name] ?? this.gun.mag
+    this.reserve = save.ammo[name] ?? this.gun.mag * this.gun.refills
+    this.reloading = 0
+    for (const n in this.models) setMeshVisible(this.models[n], n == name)
+    commit()
+  }
+
+  /** Another mag * refills rounds for a gun, carried or not. */
+  restock = (name: GunName) => {
+    const n = guns[name].mag * guns[name].refills
+    if (name == this.name) this.reserve += n
+    else save.ammo[name] = (save.ammo[name] ?? n) + n
+  }
+
+  get camera() { return this.player.abilities.camera as Camera }
+  get scoped() { return !this.reloading && !this.gun.melee && this.player.game.input.held.has('Mouse2') }
+
+  spread = () => (this.gun.spread + this.heat) * (this.scoped ? .5 : 1)
+
+  reload = () => {
+    if (!this.reloading && this.mag < this.gun.mag && this.reserve > 0) this.reloading = this.gun.reload
+  }
+
+  /** hit every enemy in range and in the cone that isn't behind an island, harder the faster you're going */
+  swing = () => {
+    const { player, camera, gun } = this, { range, cone } = gun.melee!, eye = camera.eyePos(), f = camera.dir()
+    const dmg = gun.dmg + 3 * lengthVec3(player.vel)
+    for (const e of [...player.game.entities]) {
+      if (!e.blast || e.health <= 0) continue
+      const d = subtractVec3(e.pos, eye), l = lengthVec3(d)
+      if (l < range + e.radius && dotVec3(d, f) / l > cone && !blocked(player.game, eye, addVec3(eye, scaleVec3(d, Math.max(0, l - .6) / l)))) e.hurt(dmg, eye)
+    }
+  }
+
+  /** right click with a blade: your speed, keep of it plus 8, turned along the view */
+  lunge = () => {
+    const { player, camera } = this, { keep } = this.gun.melee!.lunge!, v = scaleVec3(camera.dir(), lengthVec3(player.vel) * keep + 8)
+    player.energy -= LUNGE
+    this.lunged = player.game.time
+    player.vel = vec3(v.x, v.y * .8, v.z)
+    player.grounded = false
+    camera.feel({ fov: .5 })
+  }
+
+  /** a rocket from the muzzle at whatever the crosshair is on */
+  launch = () => {
+    const { game } = this.player, { camera } = this, eye = camera.eyePos()
+    const f = camera.dir(), r = vec3(Math.cos(camera.yaw), 0, Math.sin(camera.yaw)), u = crossVec3(r, f)
+    const ray = physicsRaycast(game.device.physics, addVec3(eye, f), addVec3(eye, scaleVec3(f, 400)))
+    const aim = ray.hasHit ? ray.hitPoint : addVec3(eye, scaleVec3(f, 400))
+    const muzzle = addVec3(eye, addVec3(scaleVec3(f, .9), addVec3(scaleVec3(r, .25), scaleVec3(u, -.2))))
+    camera.feel({ kick: 1, shake: .25, fov: .3 })
+    game.add(new Rocket(game, { pos: muzzle, dir: normalizeVec3(subtractVec3(aim, muzzle)) }))
+  }
+
+  fire = () => {
+    const { game } = this.player, { gun, camera } = this, eye = camera.eyePos()
+    this.last = game.time
+    if (gun.melee) return camera.feel(gun), this.swing()
+    this.mag--
+    if (gun.rocket) return this.launch()
+    const f = camera.dir(), r = vec3(Math.cos(camera.yaw), 0, Math.sin(camera.yaw)), u = crossVec3(r, f)
+    const spread = this.spread()
+    this.heat += gun.bloom
+    camera.feel(gun)
+    // a headshot pellet counts twice; the nearest pellet on a target sets its range
+    const hits = new Map<Entity, number>(), range = new Map<Entity, number>()
+    for (let i = 0; i < gun.pellets; i++) {
+      const d = normalizeVec3(addVec3(f, addVec3(scaleVec3(r, tri() * spread), scaleVec3(u, tri() * spread))))
+      const ray = physicsRaycast(game.device.physics, addVec3(eye, d), addVec3(eye, scaleVec3(d, 600)))
+      let t = ray.hasHit ? ray.hitDistance + 1 : Infinity, e = ray.hasHit ? game.entities.find(e => e.hitbox?.body === ray.body) : undefined, head = false
+      for (const q of game.entities) if (q.head) {
+        const th = raySphere(eye, d, addVec3(q.pos, vec3(0, q.head.lift, 0)), q.head.r)
+        if (th < t) t = th, e = q, head = true
+      }
+      if (!e) continue
+      hits.set(e, (hits.get(e) ?? 0) + (head ? 2 : 1))
+      range.set(e, Math.min(range.get(e) ?? Infinity, t))
+    }
+    for (const [e, n] of hits) e.hurt(n * gun.dmg * falloff(range.get(e)!))
+  }
+
+  tick = (dt: number) => {
+    const { input, time } = this.player.game, { camera, gun } = this, p = camera.eyePos()
     const q = decomposeMat4(camera.freecam.worldMatrix).rotation
-    this.node.root.rotationQuaternion.set(q.x, q.y, q.z, q.w)
+    this.heat = Math.max(0, this.heat - (RECOVER + PROP * this.heat) * dt)
+    if (this.reloading && !(this.reloading = Math.max(0, this.reloading - dt))) {
+      const n = Math.min(gun.mag - this.mag, this.reserve)
+      this.mag += n
+      this.reserve -= n
+    } else if (!this.reloading) {
+      save.guns.forEach((n, i) => input.pressed.has(`Digit${i + 1}`) && n != this.name && this.equip(n as GunName))
+      const lunge = gun.melee?.lunge
+      if (lunge && input.pressed.has('Mouse2') && time - this.lunged >= lunge.gap && this.player.energy >= LUNGE) this.lunge()
+      if (!gun.melee && (input.pressed.has('KeyR') || !this.mag)) this.reload()
+      else if (input.held.has('Mouse0') && time - this.last >= gun.gap) this.fire()
+    }
+    camera.zoom = this.scoped ? gun.zoom : 1
+    this.view.follow(camera.freecam)
+    const k = camera.kick * .2, f = camera.dir()
+    this.root.position.set(p.x - f.x * k, p.y - f.y * k, p.z - f.z * k)
+    this.root.rotationQuaternion.set(q.x, q.y, q.z, q.w)
+    this.pose(time)
+  }
+
+  /** skyshot's swing and stab poses on a blade, and an empty rpg tube until the reload lands */
+  pose = (time: number) => {
+    const m = this.models[this.name], blade = find(m, 'blade'), round = find(m, 'round')
+    if (round) { const s = this.mag ? 1 : 0; round.scaling.set(s, s, s) }
+    if (!blade) return
+    const swing = Math.min(1, (time - this.last) / SWING), stab = Math.min(1, (time - this.lunged) / SWING)
+    const env = Math.sin(swing * Math.PI), sw = Math.sin(swing * 2 * Math.PI), st = Math.sin(stab * Math.PI)
+    if (this.name == 'fists') blade.rotation.set(-env * .2, 0, 0), blade.position.set(-env * .12, env * .04, env * .35)
+    else blade.rotation.set(env * .2 - st * .25, sw * .3, env * .4), blade.position.set(sw * .3, env * .04, env * .1 + st * .35)
   }
 }

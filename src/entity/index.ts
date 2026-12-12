@@ -1,7 +1,8 @@
-import { vec3, SceneNode, createTransformNode, addVec3, scaleVec3, addToScene, removeFromScene, physicsRaycast } from '@babylonjs/lite'
+import { vec3, type Vec3, SceneNode, createTransformNode, addVec3, scaleVec3, addToScene, removeFromScene } from '@babylonjs/lite'
 import type { Ability } from './ability'
 import { Hitbox, SphereHitbox } from './hitbox'
-import { Game } from '../game'
+import type { Game } from '../game'
+import { kill } from './blast'
 
 export class ManagedNode {
   root: SceneNode
@@ -26,6 +27,14 @@ export class Entity {
   static = false
   grounded = false
   health = 1
+  radius = 1
+  scrap = 0
+  /** A head sphere, lift above pos: shots there count double. */
+  head?: { lift: number, r: number }
+  /** kill-blast size (x6m); none for anything that shouldn't go off */
+  blast = 0
+  /** sent by a beacon: comes after you from farther, with no home to stay near */
+  hunts = false
   pos = vec3(0, 0, 0)
   vel = vec3(0, 0, 0)
   rot = vec3(0, 0, 0)
@@ -38,22 +47,20 @@ export class Entity {
   }
 
   tick(dt: number) {
-    const bottom = this.pos.y - (this.hitbox?.bottom() ?? 1)
-    this.grounded = physicsRaycast(this.game.device.physics,
-      vec3(this.pos.x, bottom + 0.01, this.pos.z),
-      vec3(this.pos.x, bottom - 0.15, this.pos.z)).hasHit
     this.pos = addVec3(this.pos, scaleVec3(this.vel, dt))
     Object.values(this.abilities).forEach(a => a.tick(dt))
-    if(this.health <= 0) this.die()
+    if (this.health <= 0) return kill(this, true)
     this.node?.tick(dt)
   }
+
+  hurt = (n: number, _from?: Vec3) => { this.health -= n }
 
   die = () => this.remove()
 
   add = () => {
     if (!this.node) return
     addToScene(this.game.device.scene, this.node.root)
-    if (!this.static) this.hitbox = new SphereHitbox(this)
+    if (!this.static) this.hitbox = new SphereHitbox(this, this.radius)
   }
 
   dispose = () => {
@@ -64,4 +71,5 @@ export class Entity {
   remove = () => this.game.remove(this)
 }
 
-export const registry: Record<string, new (game: Game, props: any) => Entity> = {}
+/** lift: how far its centre stands over the ground, for anything placed on it */
+export const registry: Record<string, (new (game: Game, props: any) => Entity) & { lift?: number }> = {}

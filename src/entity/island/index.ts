@@ -35,6 +35,8 @@ export class Island extends Entity {
   constructor(game: Game, public props: Props) {
     super(game, props)
     this.node = new IslandNode(this)
+    const [w, h, d] = props.size, { x, y, z } = props.pos
+    game.solids.push({ min: vec3(x - w / 2, y - h / 2, z - d / 2), max: vec3(x + w / 2, y + h / 2, z + d / 2) })
   }
 }
 
