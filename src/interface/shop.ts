@@ -11,7 +11,7 @@ export const shop = (game: Game) => {
   const el = document.createElement('ul')
   el.id = 'shop'
   const act = (name: GunName, what: string) => {
-    const w = game.player?.weapon, gun = guns[name]
+    const w = game.player?.loadout, gun = guns[name]
     if (!w) return
     if (what == 'buy' && save.scrap >= gun.cost) save.scrap -= gun.cost, save.guns.push(name), w.equip(name)
     if (what == 'equip') w.equip(name)

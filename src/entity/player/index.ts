@@ -6,7 +6,7 @@ import { Character } from '../body'
 import { CapsuleHitbox } from '../hitbox'
 import { Camera } from './camera'
 import { Dash, Jump, Movement } from './abilities'
-import { Weapon } from '../../weapon'
+import { Loadout } from '../../weapon'
 import { Npc, anchors } from '../quest'
 import { commit, save, skill } from '../../game/save'
 import { Combo } from '../../game/combo'
@@ -31,7 +31,9 @@ export class Player extends Entity {
     camera: new Camera(this, this.game.device.scene),
   }
 
-  weapon = new Weapon(this)
+  loadout = new Loadout(this)
+  /** the gun in your hand */
+  get weapon() { return this.loadout.current }
   get camera() { return this.abilities.camera as Camera }
   eye = () => this.camera.eyePos()
 
@@ -103,7 +105,7 @@ export class Player extends Entity {
     if (this.grounded && !was && fall > 7) (this.abilities.camera as Camera).feel({ shake: fall * .008, kick: .25 })
     // fell off the world: 25m under the lowest island
     if (this.pos.y < Math.min(-40, ...this.game.solids.map(s => s.min.y - 25))) this.die()
-    this.weapon.tick(dt)
+    this.loadout.tick(dt)
   }
 }
 

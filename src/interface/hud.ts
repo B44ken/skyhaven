@@ -55,7 +55,7 @@ export const hud = (game: Game) => {
     ammo.textContent = w.gun.melee ? '' : w.reloading ? 'reloading' : `${w.mag} / ${w.reserve}`
     mark.hidden = game.time - hits.at > .11
     // a gun with no rear sight is a real scope: look through it
-    scope.hidden = !w.scoped || w.irons
+    scope.hidden = !w.scoped || game.player!.loadout.irons
     // the waypoint you dropped on the map, with how far it is
     const wp = map.waypoint, at = wp && project(p.camera, { x: wp.x, y: p.pos.y, z: wp.z } as Vec3)
     way.hidden = !at
