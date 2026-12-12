@@ -1,14 +1,18 @@
-import { addVec3, createTransformNode, crossVec3, decomposeMat4, dotVec3, normalizeVec3, physicsRaycast, scaleVec3, setMeshVisible, subtractVec3, vec3, type Vec3 } from '@babylonjs/lite'
+import { addVec3, createTransformNode, crossVec3, decomposeMat4, dotVec3, lengthVec3, normalizeVec3, physicsRaycast, scaleVec3, setMeshVisible, subtractVec3, vec3, type Vec3 } from '@babylonjs/lite'
 import type { Entity } from '../entity'
 import type { Camera } from '../entity/player/camera'
 import type { Player } from '../entity/player'
-import { model } from '../render/models'
+import { find, model } from '../render/models'
+import { blocked } from '../entity/enemy/drone'
 import { commit, save } from '../game/save'
 import { guns, type Gun, type GunName } from './guns'
 import { WeaponView } from './view'
+import { Rocket } from './rocket'
 
 // bloom wears off at RECOVER rad/s plus PROP of what's built up, so a long spray drains within a reload
 const RECOVER = .16, PROP = .8
+// a lunge costs this much energy; a swing animates over SWING s
+const LUNGE = 40, SWING = .3
 const tri = () => (Math.random() + Math.random() + Math.random() - 1.5) / 1.5
 // damage by range: 1x to 40m, .4x at 100m, .2x from 200m on
 const falloff = (d: number) => d <= 40 ? 1 : d <= 100 ? 1 - .6 * (d - 40) / 60 : d >= 200 ? .2 : .4 - .2 * (d - 100) / 100
@@ -29,6 +33,7 @@ export class Weapon {
   heat = 0
   last = -Infinity
   reloading = 0
+  lunged = -Infinity
 
   constructor(public player: Player) {
     this.root.children.push(...Object.values(this.models))
@@ -58,7 +63,7 @@ export class Weapon {
   }
 
   get camera() { return this.player.abilities.camera as Camera }
-  get scoped() { return !this.reloading && this.player.game.input.held.has('Mouse2') }
+  get scoped() { return !this.reloading && !this.gun.melee && this.player.game.input.held.has('Mouse2') }
 
   spread = () => (this.gun.spread + this.heat) * (this.scoped ? .5 : 1)
 
@@ -66,12 +71,46 @@ export class Weapon {
     if (!this.reloading && this.mag < this.gun.mag && this.reserve > 0) this.reloading = this.gun.reload
   }
 
+  /** hit every enemy in range and in the cone that isn't behind an island, harder the faster you're going */
+  swing = () => {
+    const { player, camera, gun } = this, { range, cone } = gun.melee!, eye = camera.eyePos(), f = camera.dir()
+    const dmg = gun.dmg + 3 * lengthVec3(player.vel)
+    for (const e of [...player.game.entities]) {
+      if (!e.blast || e.health <= 0) continue
+      const d = subtractVec3(e.pos, eye), l = lengthVec3(d)
+      if (l < range + e.radius && dotVec3(d, f) / l > cone && !blocked(player.game, eye, addVec3(eye, scaleVec3(d, Math.max(0, l - .6) / l)))) e.hurt(dmg, eye)
+    }
+  }
+
+  /** right click with a blade: your speed, keep of it plus 8, turned along the view */
+  lunge = () => {
+    const { player, camera } = this, { keep } = this.gun.melee!.lunge!, v = scaleVec3(camera.dir(), lengthVec3(player.vel) * keep + 8)
+    player.energy -= LUNGE
+    this.lunged = player.game.time
+    player.vel = vec3(v.x, v.y * .8, v.z)
+    player.grounded = false
+    camera.feel({ fov: .5 })
+  }
+
+  /** a rocket from the muzzle at whatever the crosshair is on */
+  launch = () => {
+    const { game } = this.player, { camera } = this, eye = camera.eyePos()
+    const f = camera.dir(), r = vec3(Math.cos(camera.yaw), 0, Math.sin(camera.yaw)), u = crossVec3(r, f)
+    const ray = physicsRaycast(game.device.physics, addVec3(eye, f), addVec3(eye, scaleVec3(f, 400)))
+    const aim = ray.hasHit ? ray.hitPoint : addVec3(eye, scaleVec3(f, 400))
+    const muzzle = addVec3(eye, addVec3(scaleVec3(f, .9), addVec3(scaleVec3(r, .25), scaleVec3(u, -.2))))
+    camera.feel({ kick: 1, shake: .25, fov: .3 })
+    game.add(new Rocket(game, { pos: muzzle, dir: normalizeVec3(subtractVec3(aim, muzzle)) }))
+  }
+
   fire = () => {
     const { game } = this.player, { gun, camera } = this, eye = camera.eyePos()
+    this.last = game.time
+    if (gun.melee) return camera.feel(gun), this.swing()
+    this.mag--
+    if (gun.rocket) return this.launch()
     const f = camera.dir(), r = vec3(Math.cos(camera.yaw), 0, Math.sin(camera.yaw)), u = crossVec3(r, f)
     const spread = this.spread()
-    this.last = game.time
-    this.mag--
     this.heat += gun.bloom
     camera.feel(gun)
     // a headshot pellet counts twice; the nearest pellet on a target sets its range
@@ -101,7 +140,9 @@ export class Weapon {
       this.reserve -= n
     } else if (!this.reloading) {
       save.guns.forEach((n, i) => input.pressed.has(`Digit${i + 1}`) && n != this.name && this.equip(n as GunName))
-      if (input.pressed.has('KeyR') || !this.mag) this.reload()
+      const lunge = gun.melee?.lunge
+      if (lunge && input.pressed.has('Mouse2') && time - this.lunged >= lunge.gap && this.player.energy >= LUNGE) this.lunge()
+      if (!gun.melee && (input.pressed.has('KeyR') || !this.mag)) this.reload()
       else if (input.held.has('Mouse0') && time - this.last >= gun.gap) this.fire()
     }
     camera.zoom = this.scoped ? gun.zoom : 1
@@ -109,5 +150,17 @@ export class Weapon {
     const k = camera.kick * .2, f = camera.dir()
     this.root.position.set(p.x - f.x * k, p.y - f.y * k, p.z - f.z * k)
     this.root.rotationQuaternion.set(q.x, q.y, q.z, q.w)
+    this.pose(time)
+  }
+
+  /** skyshot's swing and stab poses on a blade, and an empty rpg tube until the reload lands */
+  pose = (time: number) => {
+    const m = this.models[this.name], blade = find(m, 'blade'), round = find(m, 'round')
+    if (round) { const s = this.mag ? 1 : 0; round.scaling.set(s, s, s) }
+    if (!blade) return
+    const swing = Math.min(1, (time - this.last) / SWING), stab = Math.min(1, (time - this.lunged) / SWING)
+    const env = Math.sin(swing * Math.PI), sw = Math.sin(swing * 2 * Math.PI), st = Math.sin(stab * Math.PI)
+    if (this.name == 'fists') blade.rotation.set(-env * .2, 0, 0), blade.position.set(-env * .12, env * .04, env * .35)
+    else blade.rotation.set(env * .2 - st * .25, sw * .3, env * .4), blade.position.set(sw * .3, env * .04, env * .1 + st * .35)
   }
 }

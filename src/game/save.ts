@@ -1,10 +1,12 @@
 const KEY = 'skyhaven'
-const fresh = () => ({ v: 1, scrap: 0, guns: ['pistol'], gun: 'pistol', ammo: {} as Record<string, number>, quests: {} as Record<string, { i: number, stage: 'offer' | 'go' | 'report' }>, spawn: 0, skills: {} as Record<string, number> })
+const fresh = () => ({ v: 1, scrap: 0, guns: ['fists', 'pistol'], gun: 'pistol', ammo: {} as Record<string, number>, quests: {} as Record<string, { i: number, stage: 'offer' | 'go' | 'report' }>, spawn: 0, skills: {} as Record<string, number> })
 
 const load = () => {
   try {
     const s = JSON.parse(localStorage[KEY])
-    return s.v == 1 ? { ...fresh(), ...s } as ReturnType<typeof fresh> : fresh()
+    if (s.v != 1) return fresh()
+    if (!s.guns.includes('fists')) s.guns.unshift('fists')
+    return { ...fresh(), ...s } as ReturnType<typeof fresh>
   } catch { return fresh() }
 }
 

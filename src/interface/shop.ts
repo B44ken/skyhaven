@@ -25,8 +25,8 @@ export const shop = (game: Game) => {
     el.replaceChildren(Object.assign(document.createElement('li'), { textContent: `${save.scrap} scrap` }), ...Object.entries(guns).map(([name, gun]) => {
       const li = document.createElement('li'), owned = save.guns.includes(name), button = (what: string, label: string, off = false) =>
         Object.assign(document.createElement('button'), { textContent: label, disabled: off, onclick: () => act(name as GunName, what) })
-      li.append(`${name} · ${gun.dmg}${gun.pellets > 1 ? `×${gun.pellets}` : ''} dmg · ${gun.mag} mag `,
-        ...owned ? [button('equip', w?.name == name ? 'equipped' : 'equip', w?.name == name), button('ammo', `ammo ${gun.ammo}`, save.scrap < gun.ammo)]
+      li.append(`${name} · ${gun.dmg}${gun.pellets > 1 ? `×${gun.pellets}` : ''} dmg${gun.melee ? ' · melee' : ` · ${gun.mag} mag`} `,
+        ...owned ? [button('equip', w?.name == name ? 'equipped' : 'equip', w?.name == name), ...gun.melee ? [] : [button('ammo', `ammo ${gun.ammo}`, save.scrap < gun.ammo)]]
           : [button('buy', `buy ${gun.cost}`, save.scrap < gun.cost)])
       return li
     }), ...Object.entries(skills).map(([name, blurb]) => {

@@ -32,6 +32,6 @@ export const hud = (game: Game) => {
     const c = p.combo
     combo.textContent = c.kills ? [`${c.kills}x · ${c.payout}`, ...c.tags].join(' · ') : game.time - p.paid.at < 2 ? p.paid.text : ''
     combo.style.opacity = c.kills ? `${.4 + .6 * c.fill}` : '1'
-    ammo.textContent = w.reloading ? 'reloading' : `${w.mag} / ${w.reserve}`
+    ammo.textContent = w.gun.melee ? '' : w.reloading ? 'reloading' : `${w.mag} / ${w.reserve}`
   }
 }
