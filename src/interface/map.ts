@@ -3,6 +3,10 @@
 import type { Game } from '../game'
 import { Beacon, Npc, next } from '../entity/quest'
 import { Pad } from '../entity/pad'
+import { islands } from '../entity/island'
+
+/** each island's footprint, low to high */
+const boxes = islands.map(({ pos: { x, y, z }, size: [w, h, d] }) => ({ min: { x: x - w / 2, y: y - h / 2, z: z - d / 2 }, max: { x: x + w / 2, y: y + h / 2, z: z + d / 2 } })).sort((a, b) => a.max.y - b.max.y)
 import { Enemy } from '../entity/enemy'
 
 const RANGE = 140, NEAR = 60
@@ -17,7 +21,7 @@ const draw = (game: Game, g: CanvasRenderingContext2D, W: number, H: number, v: 
   g.save()
   if (mini) g.beginPath(), g.arc(R, R, R - 1, 0, Math.PI * 2), g.fillStyle = '#0004', g.fill(), g.clip()
   // islands: lighter above you, dimmer far below
-  for (const { min, max } of [...game.solids].sort((a, b) => a.max.y - b.max.y)) {
+  for (const { min, max } of boxes) {
     const dh = max.y - (p.pos.y - 1), c = [toScreen(min.x, min.z), toScreen(max.x, min.z), toScreen(max.x, max.z), toScreen(min.x, max.z)]
     g.globalAlpha = dh > 3 ? .45 : dh < -12 ? .35 : .85
     g.fillStyle = dh > 3 ? '#fff' : dh < -3 ? '#8a90a0' : '#d4dde4'
@@ -104,7 +108,7 @@ export const maps = (game: Game, hud: HTMLElement) => {
     requestAnimationFrame(frame)
     const [BW, BH] = size(big)
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity
-    for (const { min, max } of game.solids) x0 = Math.min(x0, min.x), x1 = Math.max(x1, max.x), z0 = Math.min(z0, min.z), z1 = Math.max(z1, max.z)
+    for (const { min, max } of boxes) x0 = Math.min(x0, min.x), x1 = Math.max(x1, max.x), z0 = Math.min(z0, min.z), z1 = Math.max(z1, max.z)
     const pad = 40 * devicePixelRatio, bk = Math.min((BW - 2 * pad) / (x1 - x0 || 1), (BH - 2 * pad) / (z1 - z0 || 1))
     fit = { k: bk, cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, W: BW, H: BH }
     draw(game, big.getContext('2d')!, BW, BH, { k: bk, toScreen: (x, z) => [BW / 2 - (x - fit.cx) * bk, BH / 2 + (z - fit.cz) * bk] }, false)

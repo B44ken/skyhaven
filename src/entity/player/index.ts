@@ -10,6 +10,7 @@ import { Loadout } from '../../weapon'
 import { Npc, anchors } from '../quest'
 import { commit, save, skill } from '../../game/save'
 import { Combo } from '../../game/combo'
+import { abyss } from '../island'
 
 // health comes back at REGEN hp/s once you've gone DELAY seconds unhurt
 const DELAY = 6, REGEN = 12
@@ -104,7 +105,7 @@ export class Player extends Entity {
     if (this.health <= 0) return this.die()
     if (this.grounded && !was && fall > 7) (this.abilities.camera as Camera).feel({ shake: fall * .008, kick: .25 })
     // fell off the world: 25m under the lowest island
-    if (this.pos.y < Math.min(-40, ...this.game.solids.map(s => s.min.y - 25))) this.die()
+    if (this.pos.y < abyss) this.die()
     this.loadout.tick(dt)
   }
 }

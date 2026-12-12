@@ -24,8 +24,6 @@ export class Game {
     device = new Device()
     input = new Input(this.device.canvas)
     entities: Entity[] = []
-    /** box bounds of the islands, for wallrunning */
-    solids: { min: Vec3, max: Vec3 }[] = []
     player?: Player
     time = 0
     paused = false

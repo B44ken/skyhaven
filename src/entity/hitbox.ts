@@ -1,8 +1,9 @@
 import {
     createPhysicsBody, createPhysicsCharacterController, createPhysicsShape, PhysicsMotionType, PhysicsShapeType,
-    removePhysicsBody, setPhysicsBodyPreStep, setPhysicsBodyShape, setPhysicsShapeIsTrigger,PhysicsBody,
+    getPhysicsBodyShape, removePhysicsBody, setPhysicsBodyPreStep, setPhysicsBodyShape, setPhysicsShapeFilterMembershipMask, setPhysicsShapeIsTrigger, PhysicsBody,
 } from '@babylonjs/lite'
 import type { Entity } from './index'
+import { PLAYER } from '../game/space'
 
 export class Hitbox {
     body?: PhysicsBody
@@ -34,6 +35,11 @@ export class CapsuleHitbox extends Hitbox {
         { capsuleHeight: this.height, capsuleRadius: this.radius }),
         { keepDistance: .035, keepContactTolerance: .08, maxSlopeCosine: .58, dynamicFriction: 0, staticFriction: 0, maxCharacterSpeedForSolver: 80 })
     body = this.cc.getBody()
+
+    constructor(owner: Entity) {
+        super(owner)
+        setPhysicsShapeFilterMembershipMask(owner.game.device.physics, getPhysicsBodyShape(this.body)!, PLAYER)
+    }
 
     dispose = () => this.cc.dispose()
 }

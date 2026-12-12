@@ -1,4 +1,5 @@
-import { addVec3, lengthVec3, physicsRaycast, scaleVec3, subtractVec3 } from '@babylonjs/lite'
+import { addVec3, lengthVec3, scaleVec3, subtractVec3 } from '@babylonjs/lite'
+import { clear } from '../../game/space'
 import { ManagedNode, registry } from '../index'
 import { Enemy } from './index'
 import { Ability } from '../ability'
@@ -13,8 +14,7 @@ const sight = (e: Enemy) => {
   if (!p) return
   const to = subtractVec3(p.eye(), e.pos), d = lengthVec3(to)
   if (d > (e.hunts ? 140 : 70)) return
-  const ray = physicsRaycast(e.game.device.physics, addVec3(e.pos, scaleVec3(to, (e.radius + .1) / d)), addVec3(e.pos, to))
-  if (!ray.hasHit || ray.body == p.hitbox.body) return to
+  if (clear(e.game, addVec3(e.pos, scaleVec3(to, (e.radius + .1) / d)), addVec3(e.pos, to))) return to
 }
 
 /** Glints while it aims, then hits if it still sees you. Break line of sight or shoot it and it starts over. */

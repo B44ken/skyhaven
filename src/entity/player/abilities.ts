@@ -3,6 +3,8 @@ import type { Player } from './index'
 import type { Camera } from './camera'
 import type { CapsuleHitbox } from '../hitbox'
 import { skill } from '../../game/save'
+import { nearest, probe } from '../../game/space'
+import { PhysicsShapeType, vec3, type PhysicsShape } from '@babylonjs/lite'
 
 /** a wall jump on a wall, else a ground jump, a little coyote time off ledges, then one air jump (back on landing or a kill) */
 export class Jump extends Ability {
@@ -104,8 +106,8 @@ export class Wallrun {
   time = 0
   /** no re-sticking right after a wall jump */
   lock = 0
-  /** the box your last run began on and how long ago: no re-sticking to it for .8s (ground resets) */
-  first: unknown = null
+  /** the wall face your last run began on and how long ago: no re-sticking to it for .8s (ground resets) */
+  first: string | null = null
   since = 0
 
   constructor(public p: Player) {}
@@ -146,16 +148,19 @@ export class Wallrun {
     return true
   }
 
-  /** outward normal of the nearest box side within reach of the capsule */
+  /** the capsule from just over your feet to just under your head, so the ground you stand on isn't a wall */
+  band?: PhysicsShape
+
+  /** outward normal of the nearest wall within reach of the capsule, and which face it is; floors and ceilings don't count */
   contact() {
-    const { radius: r, height: h } = this.p.hitbox as CapsuleHitbox, p = this.p.pos, y0 = p.y - h / 2 + .18, y1 = p.y + h / 2 - .12
-    const c = { d: r + this.snap, n: null as { x: number, z: number } | null, b: null as unknown }
-    const near = (d: number, x: number, z: number, b: unknown) => { if (d < c.d) c.d = d, c.n = { x, z }, c.b = b }
-    for (const b of this.p.game.solids) {
-      if (y1 < b.min.y || y0 > b.max.y) continue
-      if (p.z + r > b.min.z && p.z - r < b.max.z) near(Math.abs(p.x + r - b.min.x), -1, 0, b), near(Math.abs(p.x - r - b.max.x), 1, 0, b)
-      if (p.x + r > b.min.x && p.x - r < b.max.x) near(Math.abs(p.z + r - b.min.z), 0, -1, b), near(Math.abs(p.z - r - b.max.z), 0, 1, b)
-    }
-    return c.n && c
+    const { radius: r, height: h } = this.p.hitbox as CapsuleHitbox, p = this.p.pos, y0 = p.y - h / 2 + .18, y1 = p.y + h / 2 - .12, half = (y1 - y0) / 2 - r
+    this.band ??= probe(this.p.game, PhysicsShapeType.CAPSULE, { pointA: vec3(0, -half, 0), pointB: vec3(0, half, 0), radius: r })
+    const hit = nearest(this.p.game, this.band, vec3(p.x, (y0 + y1) / 2, p.z), this.snap)
+    if (!hit) return null
+    const { normal: n, point: q } = hit, l = Math.hypot(n.x, n.z)
+    if (Math.abs(n.y) > .5 || l < 1e-3) return null
+    const x = n.x / l, z = n.z / l
+    // ponytail: a face is its direction and offset, so going round a corner counts as a new wall
+    return { n: { x, z }, b: `${x.toFixed(2)} ${z.toFixed(2)} ${Math.round(q.x * x + q.z * z)}` }
   }
 }

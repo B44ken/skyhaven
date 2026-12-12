@@ -3,7 +3,7 @@ import { addVec3, lengthVec3, normalizeVec3, scaleVec3, subtractVec3, vec3, type
 import type { Game } from '../game'
 import { Entity, ManagedNode } from '../entity'
 import { Enemy } from '../entity/enemy'
-import { blocked } from '../entity/enemy/drone'
+import { clear } from '../game/space'
 import { kill, knock } from '../entity/blast'
 import { model } from '../render/models'
 import { dealt } from '../game/feedback'
@@ -29,7 +29,7 @@ export class Rocket extends Entity {
   tick(dt: number) {
     const next = addVec3(this.pos, scaleVec3(this.vel, dt))
     const hit = this.game.entities.some(e => e instanceof Enemy && e.health > 0 && lengthVec3(subtractVec3(e.pos, next)) < e.radius + .3)
-    if (hit || blocked(this.game, this.pos, next)) return this.boom()
+    if (hit || !clear(this.game, this.pos, next)) return this.boom()
     if ((this.life -= dt) <= 0) return this.remove()
     this.pos = next
     this.node.tick()

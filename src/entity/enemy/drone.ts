@@ -5,22 +5,10 @@ import { Entity, ManagedNode, registry } from '../index'
 import { Enemy } from './index'
 import { Ability } from '../ability'
 import { find, model } from '../../render/models'
+import { clear, nearest, probe } from '../../game/space'
+import { PhysicsShapeType } from '@babylonjs/lite'
 
 const cap = (v: Vec3, max: number) => { const l = lengthVec3(v); return l > max ? scaleVec3(v, max / l) : v }
-
-/** Does the segment a..b pass through an island? */
-export const blocked = (game: Game, a: Vec3, b: Vec3) => game.solids.some(({ min, max }) => {
-  let t0 = 0, t1 = 1
-  for (const k of ['x', 'y', 'z'] as const) {
-    const d = b[k] - a[k]
-    if (Math.abs(d) < 1e-9) { if (a[k] < min[k] || a[k] > max[k]) return false; continue }
-    const u = (min[k] - a[k]) / d, v = (max[k] - a[k]) / d
-    t0 = Math.max(t0, Math.min(u, v))
-    t1 = Math.min(t1, Math.max(u, v))
-    if (t0 > t1) return false
-  }
-  return true
-})
 
 /** Sphere of radius r against the player's upright capsule. */
 const touching = (e: Entity, r: number) => {
@@ -51,7 +39,7 @@ export class Bolt extends Entity {
   tick(dt: number) {
     const p = this.game.player, next = addVec3(this.pos, scaleVec3(this.vel, dt))
     if (p && lengthVec3(subtractVec3(next, p.pos)) < 1) return p.hurt(20, this.pos), this.remove()
-    if (blocked(this.game, this.pos, next) || (this.life -= dt) <= 0) return this.remove()
+    if (!clear(this.game, this.pos, next) || (this.life -= dt) <= 0) return this.remove()
     this.pos = next
     this.node.tick()
   }
@@ -67,7 +55,7 @@ export class BoltTurret extends Ability<Enemy> {
 
   tick() {
     const p = this.owner.game.player
-    if (p && lengthVec3(subtractVec3(p.eye(), this.owner.pos)) < this.range && !blocked(this.owner.game, this.owner.pos, p.eye())) this.useSafe()
+    if (p && lengthVec3(subtractVec3(p.eye(), this.owner.pos)) < this.range && clear(this.owner.game, this.owner.pos, p.eye())) this.useSafe()
   }
 
   use() {
@@ -123,22 +111,22 @@ export class Chase extends Ability<Flier> {
     e.rot = vec3(Math.sin(t + this.phase) * .12 + e.vel.z * .05, Math.atan2(-d.x, -d.z), -e.vel.x * .05)
   }
 
-  /** out of any island it's sunk into, and no more velocity into it */
+  /** out of the island it's sunk into, and no more velocity into it */
   unstick() {
-    const e = this.owner, r = e.radius - .05
-    for (const { min, max } of e.game.solids) {
-      const n = vec3(Math.min(Math.max(e.pos.x, min.x), max.x), Math.min(Math.max(e.pos.y, min.y), max.y), Math.min(Math.max(e.pos.z, min.z), max.z))
-      const d = subtractVec3(e.pos, n), l = lengthVec3(d)
-      if (l >= r || l < 1e-5) continue
-      const u = scaleVec3(d, 1 / l)
-      e.pos = addVec3(e.pos, scaleVec3(u, r - l))
-      for (const k of ['vel', 'impulse'] as const) {
-        const into = e[k].x * u.x + e[k].y * u.y + e[k].z * u.z
-        if (into < 0) e[k] = subtractVec3(e[k], scaleVec3(u, into))
-      }
+    const e = this.owner, r = e.radius - .05, hit = nearest(e.game, point(e.game), e.pos, r)
+    if (!hit) return
+    const u = hit.normal
+    e.pos = addVec3(e.pos, scaleVec3(u, r - hit.distance))
+    for (const k of ['vel', 'impulse'] as const) {
+      const into = e[k].x * u.x + e[k].y * u.y + e[k].z * u.z
+      if (into < 0) e[k] = subtractVec3(e[k], scaleVec3(u, into))
     }
   }
 }
+
+/** a speck to find the island nearest a point, made once */
+let speck: ReturnType<typeof probe> | undefined
+const point = (game: Game) => speck ??= probe(game, PhysicsShapeType.SPHERE, { radius: .01 })
 
 class FlierNode extends ManagedNode {
   rotors: ReturnType<typeof find>[]

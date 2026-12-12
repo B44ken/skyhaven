@@ -1,7 +1,7 @@
 // fists and blades: a swing at whatever's in range and in the cone, and with a blade a lunge on right click
 import { addVec3, dotVec3, lengthVec3, scaleVec3, subtractVec3, vec3 } from '@babylonjs/lite'
 import { Enemy } from '../entity/enemy'
-import { blocked } from '../entity/enemy/drone'
+import { clear } from '../game/space'
 import { dealt } from '../game/feedback'
 import { Weapon } from './weapon'
 
@@ -21,7 +21,7 @@ export class MeleeWeapon extends Weapon {
     for (const e of [...player.game.entities]) {
       if (!(e instanceof Enemy) || e.health <= 0) continue
       const d = subtractVec3(e.pos, eye), l = lengthVec3(d)
-      if (l < range + e.radius && dotVec3(d, f) / l > cone && !blocked(player.game, eye, addVec3(eye, scaleVec3(d, Math.max(0, l - .6) / l)))) dealt(e, dmg, false), e.hurt(dmg, eye)
+      if (l < range + e.radius && dotVec3(d, f) / l > cone && clear(player.game, eye, addVec3(eye, scaleVec3(d, Math.max(0, l - .6) / l)))) dealt(e, dmg, false), e.hurt(dmg, eye)
     }
   }
 
