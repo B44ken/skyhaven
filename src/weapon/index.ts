@@ -20,7 +20,7 @@ export class ShootHitscan extends Ability {
     const camera = this.owner.abilities.camera as Camera
     const eye = camera.eyePos(), dir = camera.dir()
     const ray = physicsRaycast(this.owner.game.device.physics,
-      addVec3(eye, scaleVec3(dir, 1)), addVec3(eye, scaleVec3(dir, 600)))
+      addVec3(eye, scaleVec3(dir, 1)), addVec3(eye, scaleVec3(dir, 600)), { shouldHitTriggers: true }) // enemy hitboxes are triggers
 
     const hit = this.owner.game.entities.find(e => e.hitbox?.body === ray.body)
     if (hit) hit.health -= this.damage

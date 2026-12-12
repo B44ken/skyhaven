@@ -4,6 +4,7 @@ import {
   type EngineContext, type PhysicsWorld, type SceneContext,
 } from '@babylonjs/lite'
 import { loadModels } from '../render/models'
+import { loadProps } from '../render/props'
 
 export class Device {
   canvas: HTMLCanvasElement = document.querySelector('canvas')!
@@ -14,6 +15,7 @@ export class Device {
   async start() {
     this.engine = await createEngine(this.canvas)
     await loadModels(this.engine)
+    await loadProps(this.engine)
     this.scene = createSceneContext(this.engine)
     enableStandardVertexColors()
     this.physics = createHavokWorld(this.scene, await HavokPhysics())
