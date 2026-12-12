@@ -1,32 +1,27 @@
-import { createBox, createPhysicsBody, createPhysicsShape, createStandardMaterial, PhysicsMotionType, PhysicsShapeType, setPhysicsBodyShape, setPhysicsShapeMaterial, vec3, type Vec3 } from '@babylonjs/lite'
+import { createMeshFromData, createPhysicsBody, createPhysicsShape, createStandardMaterial, PhysicsMotionType, PhysicsShapeType, setPhysicsBodyShape, setPhysicsShapeMaterial, type Vec3 } from '@babylonjs/lite'
 import type { Game } from '../../game'
+import { island, type IslandSpec } from '../../terrain'
 import { Entity, ManagedNode, registry } from '../index'
 
+// one generated mesh, drawn and collided with as-is
 class IslandNode extends ManagedNode {
   constructor(owner: Island) {
     super(owner)
-    const [width, height, depth] = owner.props.size
-    const mesh = createBox(owner.game.device.engine, { width, height, depth })
-    mesh.material = Object.assign(createStandardMaterial(), { diffuseColor: [.6, .6, .8] })
+    const { engine, physics } = owner.game.device
+    const t = island(owner.props)
+    const mesh = createMeshFromData(engine, 'island', t.positions, t.normals, t.indices, undefined, undefined, undefined, t.colors)
+    mesh.material = Object.assign(createStandardMaterial(), { diffuseColor: [1, 1, 1], specularColor: [0, 0, 0] })
     this.root.position.set(owner.pos.x, owner.pos.y, owner.pos.z)
-
-    const shape = createPhysicsShape(owner.game.device.physics, {
-      type: PhysicsShapeType.BOX, parameters: { extents: vec3(width, height, depth) }
-    })
-    setPhysicsBodyShape(owner.game.device.physics, createPhysicsBody(owner.game.device.physics, this.root, PhysicsMotionType.STATIC), shape)
-    setPhysicsShapeMaterial(owner.game.device.physics, shape, .2, 0)
-
     this.child(mesh)
+    const shape = createPhysicsShape(physics, { type: PhysicsShapeType.MESH, mesh })
+    setPhysicsBodyShape(physics, createPhysicsBody(physics, this.root, PhysicsMotionType.STATIC), shape)
+    setPhysicsShapeMaterial(physics, shape, .6, 0)
   }
 }
 
 export class Island extends Entity {
   static = true
-
-  constructor(game: Game, public props: { pos: Vec3, size: number[] }) {
-    super(game, props)
-    this.node = new IslandNode(this)
-  }
+  constructor(game: Game, public props: IslandSpec & { pos: Vec3 }) { super(game, props); this.node = new IslandNode(this) }
 }
 
 registry.Island = Island
