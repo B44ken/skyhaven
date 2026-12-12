@@ -1,5 +1,6 @@
 import { addToScene, createFreeCamera, createOverlayScene, registerScene, vec3, type FreeCamera, type SceneContext, type SceneNode } from '@babylonjs/lite'
 import { Sky } from '../game/sky'
+import { prefs } from '../game/settings'
 
 /** Draws a weapon over the world with its own camera, lights and depth. */
 export class WeaponView {
@@ -19,5 +20,6 @@ export class WeaponView {
   follow({ position: p, target: t }: FreeCamera) {
     this.cam.position.set(p.x, p.y, p.z)
     this.cam.target.set(t.x, t.y, t.z)
+    this.cam.fov = prefs.gunFov * Math.PI / 180
   }
 }

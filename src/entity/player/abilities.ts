@@ -1,85 +1,161 @@
-import { vec3 } from '@babylonjs/lite'
 import { Ability } from '../ability'
-import { Player } from './index'
-import { Input } from '../../interface/input'
-import { Camera } from './camera'
+import type { Player } from './index'
+import type { Camera } from './camera'
+import type { CapsuleHitbox } from '../hitbox'
+import { skill } from '../../game/save'
 
+/** a wall jump on a wall, else a ground jump, a little coyote time off ledges, then one air jump (back on landing or a kill) */
 export class Jump extends Ability {
-  hasDouble = false
-  lastGrounded = 0
-  coyote = 0.12
-  velocity = 10 
-  cooldown = this.coyote
-  
-  tick() {
-    const input = this.owner.abilities.input as Input
-    if (this.owner.grounded) {
-      this.lastGrounded = performance.now()
-      this.hasDouble = true
-    }
-    if (input.pressed.has('Space')) this.useSafe()
-  }
-
-  use() {
-    const air = !this.owner.grounded && performance.now() - this.lastGrounded >= this.coyote * 1000
-    if (air && !this.hasDouble) return
-    if (air) this.hasDouble = false
-    this.owner.vel = vec3(this.owner.vel.x, this.velocity, this.owner.vel.z)
-  }
-}
-
-export class Dash extends Ability {
-  speed = 8
-
-  tick() {
-    const input = this.owner.abilities.input as Input
-    if (input.pressed.has('ShiftLeft')) this.useSafe()
-  }
-  
-  use() {
-    const input = this.owner.abilities.input as Input
-    const camera = this.owner.abilities.camera as Camera
-    const { x, z } = input.moveInput()
-    const f = camera.forward(), r = camera.right()
-    const dx = x || z ? f.x * z + r.x * x : f.x
-    const dz = x || z ? f.z * z + r.z * x : f.z
-    this.owner.vel = vec3(dx * this.speed, Math.max(this.owner.vel.y, 0), dz * this.speed)
-  }
-}
-
-export class Movement extends Ability {
   cooldown = 0
-
-  groundVel = 12
-  groundDrag = 36
-  
-  airProportional = 1.2
-  airBase = 6.0
-  gravity = 20
+  speed = 9
+  coyote = 0
+  canDouble = false
 
   tick(dt: number) {
-    const p = this.owner as Player
-    const input = p.abilities.input as Input
-    const camera = p.abilities.camera as Camera
-    const { x, z } = input.moveInput()
-    const f = camera.forward(), r = camera.right()
-    const wx = f.x * z + r.x * x
-    const wz = f.z * z + r.z * x
+    const p = this.owner
+    this.coyote = p.grounded ? .12 : Math.max(0, this.coyote - dt)
+    if (p.grounded || (p.abilities.movement as Movement).wallrun.wall) this.canDouble = true
+    if (p.game.input.pressed.has('Space')) this.useSafe()
+  }
 
-    if (p.grounded) {
-      const dx = wx * this.groundVel - p.vel.x, dz = wz * this.groundVel - p.vel.z
-      const d = Math.hypot(dx, dz), step = this.groundDrag * dt, k = d > step ? step / d : 1
-      p.vel.x += dx * k
-      p.vel.z += dz * k
-      return
+  use() {
+    const p = this.owner
+    if ((p.abilities.movement as Movement).wallrun.jump()) return
+    if (!p.grounded && this.coyote <= 0) {
+      if (!this.canDouble) return
+      this.canDouble = false
     }
+    p.vel.y = this.speed + skill('jump boost')
+    p.grounded = false
+    this.coyote = 0
+  }
+}
 
-    const h0 = Math.hypot(p.vel.x, p.vel.z)
-    const steer = this.airBase + this.airProportional * h0
-    p.vel.x += wx * steer * dt
-    p.vel.z += wz * steer * dt
-    const h = Math.hypot(p.vel.x, p.vel.z), cap = Math.max(this.groundVel, h0)
-    if (h > cap) p.vel.x *= cap / h, p.vel.z *= cap / h
-    p.vel.y -= this.gravity * dt
+/** a push along where the keys point; costs energy, and ground grip is off while it lasts */
+export class Dash extends Ability {
+  cooldown = 1
+  speed = 3.8
+  cost = 50
+  active = () => this.owner.game.time - this.lastUsed < .25
+
+  tick() {
+    const p = this.owner as Player
+    if (p.game.input.pressed.has('ShiftLeft') && p.energy >= this.cost && this.useSafe()) p.energy -= this.cost
+  }
+
+  use() {
+    const p = this.owner, d = (p.abilities.movement as Movement).dir, s = this.speed + 1.4 * skill('dash boost')
+    p.vel.x += d.x * s
+    p.vel.z += d.z * s
+    ;(p.abilities.camera as Camera).feel({ fov: .5 })
+  }
+}
+
+/** skyshot's tuning: crisp ground grip, air steering that turns well at speed but only grows speed slowly */
+export class Movement extends Ability {
+  cooldown = 0
+  groundSpeed = 10
+  groundAccel = 60
+  friction = 30
+  airAccel = 26
+  airSteer = 1.4
+  airBoost = .8
+  gravity = 20
+  /** where the keys point, flat, or facing when none are held: where a dash goes */
+  dir = { x: 0, z: -1 }
+  wallrun = new Wallrun(this.owner as Player)
+
+  tick(dt: number) {
+    const p = this.owner as Player, v = p.vel, camera = p.abilities.camera as Camera
+    const { x, z } = p.game.input.moveInput(), f = camera.forward(), r = camera.right()
+    let wx = f.x * z + r.x * x, wz = f.z * z + r.z * x
+    const l = Math.hypot(wx, wz), wish = l > .1
+    if (wish) wx /= l, wz /= l
+    this.dir = wish ? { x: wx, z: wz } : f
+    if (!this.wallrun.step(dt, wish)) v.y -= this.gravity * dt
+
+    const hs = Math.hypot(v.x, v.z)
+    if (p.grounded && !(p.abilities.dash as Dash).active()) {
+      const dx = wx * this.groundSpeed - v.x, dz = wz * this.groundSpeed - v.z
+      const d = Math.hypot(dx, dz), step = (wish ? this.groundAccel : this.friction) * dt, k = d > step ? step / d : 1
+      v.x += dx * k
+      v.z += dz * k
+    } else if (wish && !this.wallrun.wall) {
+      const steer = this.airAccel + this.airSteer * hs, cap = Math.max(this.groundSpeed, hs + this.airBoost * dt)
+      v.x += wx * steer * dt
+      v.z += wz * steer * dt
+      const h = Math.hypot(v.x, v.z)
+      if (h > cap) v.x *= cap / h, v.z *= cap / h
+    }
+  }
+}
+
+/** run along any island side while airborne, holding a direction and fast enough; jump off it */
+export class Wallrun {
+  minSpeed = 10
+  duration = 1.55
+  gravity = 4.8
+  fallMax = 2.1
+  push = 7.4
+  up = 8.9
+  snap = .18
+  /** outward normal of the wall you're on */
+  wall: { x: number, z: number } | null = null
+  time = 0
+  /** no re-sticking right after a wall jump */
+  lock = 0
+  /** the box your last run began on and how long ago: no re-sticking to it for .8s (ground resets) */
+  first: unknown = null
+  since = 0
+
+  constructor(public p: Player) {}
+
+  /** true while on a wall, where wall gravity replaces normal gravity */
+  step(dt: number, wish: boolean) {
+    const p = this.p, v = p.vel, c = this.contact(), n = c?.n
+    this.lock = Math.max(0, this.lock - dt)
+    this.since += dt
+    if (p.grounded) this.first = null
+    // speed along the wall, not into it: running at a wall head-on doesn't stick
+    const ts = n ? -n.z * v.x + n.x * v.z : 0, on = this.wall
+    this.wall = !p.grounded && n && wish && Math.abs(ts) > this.minSpeed && this.lock <= 0 && this.time < this.duration
+      && (on || c!.b != this.first || this.since >= .8) ? n : null
+    if (!this.wall) {
+      if (p.grounded) this.time = 0
+      return false
+    }
+    if (!on) this.first = c!.b, this.since = 0
+    this.time += dt
+    const k = Math.min(1, 18 * dt)
+    v.x += (-this.wall.z * ts - v.x) * k
+    v.z += (this.wall.x * ts - v.z) * k
+    v.y = Math.max(v.y - this.gravity * dt, -this.fallMax)
+    return true
+  }
+
+  /** kick off the wall; false if you're not on one */
+  jump() {
+    const w = this.wall, v = this.p.vel
+    if (!w) return false
+    v.x += w.x * this.push
+    v.z += w.z * this.push
+    v.y = this.up
+    this.wall = null
+    this.time = 0
+    this.lock = .22
+    return true
+  }
+
+  /** outward normal of the nearest box side within reach of the capsule */
+  contact() {
+    const { radius: r, height: h } = this.p.hitbox as CapsuleHitbox, p = this.p.pos, y0 = p.y - h / 2 + .18, y1 = p.y + h / 2 - .12
+    const c = { d: r + this.snap, n: null as { x: number, z: number } | null, b: null as unknown }
+    const near = (d: number, x: number, z: number, b: unknown) => { if (d < c.d) c.d = d, c.n = { x, z }, c.b = b }
+    for (const b of this.p.game.solids) {
+      if (y1 < b.min.y || y0 > b.max.y) continue
+      if (p.z + r > b.min.z && p.z - r < b.max.z) near(Math.abs(p.x + r - b.min.x), -1, 0, b), near(Math.abs(p.x - r - b.max.x), 1, 0, b)
+      if (p.x + r > b.min.x && p.x - r < b.max.x) near(Math.abs(p.z + r - b.min.z), 0, -1, b), near(Math.abs(p.z - r - b.max.z), 0, 1, b)
+    }
+    return c.n && c
   }
 }
