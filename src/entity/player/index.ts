@@ -6,6 +6,7 @@ import { CapsuleHitbox } from '../hitbox'
 import { Camera } from './camera'
 import { Dash, Jump, Movement } from './abilities'
 import { Weapon } from '../../weapon'
+import { Npc } from '../quest'
 
 export class Player extends Entity {
   health = 100
@@ -23,8 +24,9 @@ export class Player extends Entity {
   weapon = new Weapon(this)
   eye = () => (this.abilities.camera as Camera).eyePos()
 
-  /** no game over yet: back to the spawn at full health */
+  /** no game over yet: back to the spawn at full health, and any quest under way is lost */
   die = () => {
+    this.game.entities.forEach(e => e instanceof Npc && e.fail('You went down, and the beacons came back to full. Come and try again.'))
     this.health = this.energy = 100
     this.vel = vec3(0, 0, 0)
     this.hitbox.cc.setPosition(vec3(this.spawn.x, this.spawn.y, this.spawn.z))

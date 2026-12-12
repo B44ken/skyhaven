@@ -1,5 +1,5 @@
 const KEY = 'skyhaven'
-const fresh = () => ({ v: 1, scrap: 0, guns: ['pistol'], gun: 'pistol', ammo: {} as Record<string, number>, quests: {} as Record<string, { i: number, c: number, done?: boolean }>, spawn: 0 })
+const fresh = () => ({ v: 1, scrap: 0, guns: ['pistol'], gun: 'pistol', ammo: {} as Record<string, number>, quests: {} as Record<string, { i: number, stage: 'offer' | 'go' | 'report' }>, spawn: 0 })
 
 const load = () => {
   try {
