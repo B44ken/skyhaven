@@ -1,8 +1,9 @@
 import { Ability } from '../ability'
 import type { Player } from './index'
 import type { Camera } from './camera'
+import type { CapsuleHitbox } from '../hitbox'
 
-/** a ground jump, a little coyote time off ledges, then one air jump (back on landing or a kill) */
+/** a wall jump on a wall, else a ground jump, a little coyote time off ledges, then one air jump (back on landing or a kill) */
 export class Jump extends Ability {
   cooldown = 0
   speed = 9
@@ -12,12 +13,13 @@ export class Jump extends Ability {
   tick(dt: number) {
     const p = this.owner
     this.coyote = p.grounded ? .12 : Math.max(0, this.coyote - dt)
-    if (p.grounded) this.canDouble = true
+    if (p.grounded || (p.abilities.movement as Movement).wallrun.wall) this.canDouble = true
     if (p.game.input.pressed.has('Space')) this.useSafe()
   }
 
   use() {
     const p = this.owner
+    if ((p.abilities.movement as Movement).wallrun.jump()) return
     if (!p.grounded && this.coyote <= 0) {
       if (!this.canDouble) return
       this.canDouble = false
@@ -59,6 +61,7 @@ export class Movement extends Ability {
   gravity = 20
   /** where the keys point, flat, or facing when none are held: where a dash goes */
   dir = { x: 0, z: -1 }
+  wallrun = new Wallrun(this.owner as Player)
 
   tick(dt: number) {
     const p = this.owner as Player, v = p.vel, camera = p.abilities.camera as Camera
@@ -67,7 +70,7 @@ export class Movement extends Ability {
     const l = Math.hypot(wx, wz), wish = l > .1
     if (wish) wx /= l, wz /= l
     this.dir = wish ? { x: wx, z: wz } : f
-    v.y -= this.gravity * dt
+    if (!this.wallrun.step(dt, wish)) v.y -= this.gravity * dt
 
     const hs = Math.hypot(v.x, v.z)
     if (p.grounded && !(p.abilities.dash as Dash).active()) {
@@ -75,12 +78,82 @@ export class Movement extends Ability {
       const d = Math.hypot(dx, dz), step = (wish ? this.groundAccel : this.friction) * dt, k = d > step ? step / d : 1
       v.x += dx * k
       v.z += dz * k
-    } else if (wish) {
+    } else if (wish && !this.wallrun.wall) {
       const steer = this.airAccel + this.airSteer * hs, cap = Math.max(this.groundSpeed, hs + this.airBoost * dt)
       v.x += wx * steer * dt
       v.z += wz * steer * dt
       const h = Math.hypot(v.x, v.z)
       if (h > cap) v.x *= cap / h, v.z *= cap / h
     }
+  }
+}
+
+/** run along any island side while airborne, holding a direction and fast enough; jump off it */
+export class Wallrun {
+  minSpeed = 10
+  duration = 1.55
+  gravity = 4.8
+  fallMax = 2.1
+  push = 7.4
+  up = 8.9
+  snap = .18
+  /** outward normal of the wall you're on */
+  wall: { x: number, z: number } | null = null
+  time = 0
+  /** no re-sticking right after a wall jump */
+  lock = 0
+  /** the box your last run began on and how long ago: no re-sticking to it for .8s (ground resets) */
+  first: unknown = null
+  since = 0
+
+  constructor(public p: Player) {}
+
+  /** true while on a wall, where wall gravity replaces normal gravity */
+  step(dt: number, wish: boolean) {
+    const p = this.p, v = p.vel, c = this.contact(), n = c?.n
+    this.lock = Math.max(0, this.lock - dt)
+    this.since += dt
+    if (p.grounded) this.first = null
+    // speed along the wall, not into it: running at a wall head-on doesn't stick
+    const ts = n ? -n.z * v.x + n.x * v.z : 0, on = this.wall
+    this.wall = !p.grounded && n && wish && Math.abs(ts) > this.minSpeed && this.lock <= 0 && this.time < this.duration
+      && (on || c!.b != this.first || this.since >= .8) ? n : null
+    if (!this.wall) {
+      if (p.grounded) this.time = 0
+      return false
+    }
+    if (!on) this.first = c!.b, this.since = 0
+    this.time += dt
+    const k = Math.min(1, 18 * dt)
+    v.x += (-this.wall.z * ts - v.x) * k
+    v.z += (this.wall.x * ts - v.z) * k
+    v.y = Math.max(v.y - this.gravity * dt, -this.fallMax)
+    return true
+  }
+
+  /** kick off the wall; false if you're not on one */
+  jump() {
+    const w = this.wall, v = this.p.vel
+    if (!w) return false
+    v.x += w.x * this.push
+    v.z += w.z * this.push
+    v.y = this.up
+    this.wall = null
+    this.time = 0
+    this.lock = .22
+    return true
+  }
+
+  /** outward normal of the nearest box side within reach of the capsule */
+  contact() {
+    const { radius: r, height: h } = this.p.hitbox as CapsuleHitbox, p = this.p.pos, y0 = p.y - h / 2 + .18, y1 = p.y + h / 2 - .12
+    const c = { d: r + this.snap, n: null as { x: number, z: number } | null, b: null as unknown }
+    const near = (d: number, x: number, z: number, b: unknown) => { if (d < c.d) c.d = d, c.n = { x, z }, c.b = b }
+    for (const b of this.p.game.solids) {
+      if (y1 < b.min.y || y0 > b.max.y) continue
+      if (p.z + r > b.min.z && p.z - r < b.max.z) near(Math.abs(p.x + r - b.min.x), -1, 0, b), near(Math.abs(p.x - r - b.max.x), 1, 0, b)
+      if (p.x + r > b.min.x && p.x - r < b.max.x) near(Math.abs(p.z + r - b.min.z), 0, -1, b), near(Math.abs(p.z - r - b.max.z), 0, 1, b)
+    }
+    return c.n && c
   }
 }
