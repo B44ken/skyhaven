@@ -9,6 +9,7 @@ import { Weapon } from '../../weapon'
 
 export class Player extends Entity {
   health = 100
+  energy = 100
   spawn = { ...this.pos }
   hitbox: CapsuleHitbox = new CapsuleHitbox(this)
   abilities: Record<string, Ability> = {
@@ -24,12 +25,19 @@ export class Player extends Entity {
 
   /** no game over yet: back to the spawn at full health */
   die = () => {
-    this.health = 100
+    this.health = this.energy = 100
     this.vel = vec3(0, 0, 0)
     this.hitbox.cc.setPosition(vec3(this.spawn.x, this.spawn.y, this.spawn.z))
   }
 
+  /** a kill refills energy and the air jump */
+  kill = () => {
+    this.energy = Math.min(100, this.energy + 30)
+    ;(this.abilities.jump as Jump).canDouble = true
+  }
+
   tick(dt: number) {
+    this.energy = Math.min(100, this.energy + 2 * dt)
     super.tick(dt)
     this.weapon.tick(dt)
   }

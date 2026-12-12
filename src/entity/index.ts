@@ -44,7 +44,7 @@ export class Entity {
     this.pos = addVec3(this.pos, scaleVec3(this.vel, dt))
     Object.values(this.abilities).forEach(a => a.tick(dt))
     if (this.health <= 0) {
-      if (this.scrap) save.scrap += this.scrap, commit()
+      if (this.scrap) save.scrap += this.scrap, commit(), this.game.player?.kill()
       this.die()
     }
     this.node?.tick(dt)

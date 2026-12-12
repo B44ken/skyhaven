@@ -28,10 +28,11 @@ export class SphereHitbox extends Hitbox {
 }
 
 export class CapsuleHitbox extends Hitbox {
-    radius = 0.4
-    height = 2
-    cc = createPhysicsCharacterController(this.owner.game.device.physics, this.owner.pos,
-        { capsuleHeight: this.height, capsuleRadius: this.radius })
+    radius = .38
+    height = 1.78
+    cc = Object.assign(createPhysicsCharacterController(this.owner.game.device.physics, this.owner.pos,
+        { capsuleHeight: this.height, capsuleRadius: this.radius }),
+        { keepDistance: .035, keepContactTolerance: .08, maxSlopeCosine: .58, dynamicFriction: 0, staticFriction: 0, maxCharacterSpeedForSolver: 80 })
     body = this.cc.getBody()
 
     dispose = () => this.cc.dispose()

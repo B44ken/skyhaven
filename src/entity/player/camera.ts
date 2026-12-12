@@ -6,9 +6,9 @@ export class Camera extends Ability {
   freecam: FreeCamera
   yaw = 0
   pitch = 0
-  sens = 0.001
-  eye = 1
-  fov = 1.8
+  sens = .0011
+  eye = .67
+  fov = 120 * Math.PI / 180
   zoom = 1
 
   constructor(owner: Player, scene: SceneContext) {
@@ -32,10 +32,12 @@ export class Camera extends Ability {
   }
   eyePos = (): Vec3 => vec3(this.owner.pos.x, this.owner.pos.y + this.eye, this.owner.pos.z)
 
-  tick() {
-    const { look } = this.owner.game.input
+  tick(dt: number) {
+    const { look } = this.owner.game.input, { x, z } = this.owner.vel
     this.look(look.x, look.y)
-    this.freecam.fov = this.fov / this.zoom
+    // widens with speed
+    const fov = (this.fov + Math.min(Math.max((Math.hypot(x, z) - 7) * .9, 0), 14) * Math.PI / 180) / this.zoom
+    this.freecam.fov += (fov - this.freecam.fov) * Math.min(1, (this.zoom > 1 ? 20 : 8) * dt)
     this.update(this.owner.pos)
   }
 

@@ -1,84 +1,86 @@
-import { vec3 } from '@babylonjs/lite'
 import { Ability } from '../ability'
-import { Player } from './index'
-import { Camera } from './camera'
+import type { Player } from './index'
+import type { Camera } from './camera'
 
+/** a ground jump, a little coyote time off ledges, then one air jump (back on landing or a kill) */
 export class Jump extends Ability {
-  hasDouble = false
-  lastGrounded = 0
-  coyote = 0.12
-  velocity = 10 
-  cooldown = this.coyote
-  
-  tick() {
-    const { input } = this.owner.game
-    if (this.owner.grounded) {
-      this.lastGrounded = this.owner.game.time
-      this.hasDouble = true
-    }
-    if (input.pressed.has('Space')) this.useSafe()
-  }
-
-  use() {
-    const air = !this.owner.grounded && this.owner.game.time - this.lastGrounded >= this.coyote
-    if (air && !this.hasDouble) return
-    if (air) this.hasDouble = false
-    this.owner.vel = vec3(this.owner.vel.x, this.velocity, this.owner.vel.z)
-  }
-}
-
-export class Dash extends Ability {
-  speed = 8
-
-  tick() {
-    const { input } = this.owner.game
-    if (input.pressed.has('ShiftLeft')) this.useSafe()
-  }
-  
-  use() {
-    const { input } = this.owner.game
-    const camera = this.owner.abilities.camera as Camera
-    const { x, z } = input.moveInput()
-    const f = camera.forward(), r = camera.right()
-    const dx = x || z ? f.x * z + r.x * x : f.x
-    const dz = x || z ? f.z * z + r.z * x : f.z
-    this.owner.vel = vec3(dx * this.speed, Math.max(this.owner.vel.y, 0), dz * this.speed)
-  }
-}
-
-export class Movement extends Ability {
   cooldown = 0
-
-  groundVel = 12
-  groundDrag = 36
-  
-  airProportional = 1.2
-  airBase = 6.0
-  gravity = 20
+  speed = 9
+  coyote = 0
+  canDouble = false
 
   tick(dt: number) {
-    const p = this.owner as Player
-    const { input } = p.game
-    const camera = p.abilities.camera as Camera
-    const { x, z } = input.moveInput()
-    const f = camera.forward(), r = camera.right()
-    const wx = f.x * z + r.x * x
-    const wz = f.z * z + r.z * x
+    const p = this.owner
+    this.coyote = p.grounded ? .12 : Math.max(0, this.coyote - dt)
+    if (p.grounded) this.canDouble = true
+    if (p.game.input.pressed.has('Space')) this.useSafe()
+  }
 
-    if (p.grounded) {
-      const dx = wx * this.groundVel - p.vel.x, dz = wz * this.groundVel - p.vel.z
-      const d = Math.hypot(dx, dz), step = this.groundDrag * dt, k = d > step ? step / d : 1
-      p.vel.x += dx * k
-      p.vel.z += dz * k
-      return
+  use() {
+    const p = this.owner
+    if (!p.grounded && this.coyote <= 0) {
+      if (!this.canDouble) return
+      this.canDouble = false
     }
+    p.vel.y = this.speed
+    p.grounded = false
+    this.coyote = 0
+  }
+}
 
-    const h0 = Math.hypot(p.vel.x, p.vel.z)
-    const steer = this.airBase + this.airProportional * h0
-    p.vel.x += wx * steer * dt
-    p.vel.z += wz * steer * dt
-    const h = Math.hypot(p.vel.x, p.vel.z), cap = Math.max(this.groundVel, h0)
-    if (h > cap) p.vel.x *= cap / h, p.vel.z *= cap / h
-    p.vel.y -= this.gravity * dt
+/** a push along where the keys point; costs energy, and ground grip is off while it lasts */
+export class Dash extends Ability {
+  cooldown = 1
+  speed = 3.8
+  cost = 50
+  active = () => this.owner.game.time - this.lastUsed < .25
+
+  tick() {
+    const p = this.owner as Player
+    if (p.game.input.pressed.has('ShiftLeft') && p.energy >= this.cost && this.useSafe()) p.energy -= this.cost
+  }
+
+  use() {
+    const p = this.owner, d = (p.abilities.movement as Movement).dir
+    p.vel.x += d.x * this.speed
+    p.vel.z += d.z * this.speed
+  }
+}
+
+/** skyshot's tuning: crisp ground grip, air steering that turns well at speed but only grows speed slowly */
+export class Movement extends Ability {
+  cooldown = 0
+  groundSpeed = 10
+  groundAccel = 60
+  friction = 30
+  airAccel = 26
+  airSteer = 1.4
+  airBoost = .8
+  gravity = 20
+  /** where the keys point, flat, or facing when none are held: where a dash goes */
+  dir = { x: 0, z: -1 }
+
+  tick(dt: number) {
+    const p = this.owner as Player, v = p.vel, camera = p.abilities.camera as Camera
+    const { x, z } = p.game.input.moveInput(), f = camera.forward(), r = camera.right()
+    let wx = f.x * z + r.x * x, wz = f.z * z + r.z * x
+    const l = Math.hypot(wx, wz), wish = l > .1
+    if (wish) wx /= l, wz /= l
+    this.dir = wish ? { x: wx, z: wz } : f
+    v.y -= this.gravity * dt
+
+    const hs = Math.hypot(v.x, v.z)
+    if (p.grounded && !(p.abilities.dash as Dash).active()) {
+      const dx = wx * this.groundSpeed - v.x, dz = wz * this.groundSpeed - v.z
+      const d = Math.hypot(dx, dz), step = (wish ? this.groundAccel : this.friction) * dt, k = d > step ? step / d : 1
+      v.x += dx * k
+      v.z += dz * k
+    } else if (wish) {
+      const steer = this.airAccel + this.airSteer * hs, cap = Math.max(this.groundSpeed, hs + this.airBoost * dt)
+      v.x += wx * steer * dt
+      v.z += wz * steer * dt
+      const h = Math.hypot(v.x, v.z)
+      if (h > cap) v.x *= cap / h, v.z *= cap / h
+    }
   }
 }
