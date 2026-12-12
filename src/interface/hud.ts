@@ -1,6 +1,6 @@
 import type { Game } from '../game'
 import { save } from '../game/save'
-import { Npc } from '../entity/quest'
+import { Npc, next } from '../entity/quest'
 
 const line = Object.assign(document.createElement('p'), { id: 'say', hidden: true })
 let hide: ReturnType<typeof setTimeout>
@@ -23,9 +23,9 @@ export const hud = (game: Game) => {
     ring.style.width = ring.style.height = `${2 * Math.max(r, 3)}px`
     const p = game.player!
     hp.textContent = `${Math.ceil(p.health)} hp · ${Math.floor(p.energy)} energy · ${save.scrap} scrap`
-    // quests under way; with none, the first giver with one on offer
-    const npcs = game.entities.filter(e => e instanceof Npc), busy = npcs.filter(n => n.quest && n.state.stage != 'offer')
-    goal.textContent = (busy.length ? busy : npcs.filter(n => n.quest).slice(0, 1)).map(n => n.objective()).join('\n')
+    // quests under way; with none, the giver the route sends you to
+    const npcs = game.entities.filter(e => e instanceof Npc), busy = npcs.filter(n => n.quest && n.state.stage != 'offer'), to = next(game)
+    goal.textContent = (busy.length ? busy : to ? [to] : []).map(n => n.objective()).join('\n')
     const near = npcs.find(n => n.near)
     prompt.textContent = near ? `E · talk to the ${near.name}` : ''
     ammo.textContent = w.reloading ? 'reloading' : `${w.mag} / ${w.reserve}`

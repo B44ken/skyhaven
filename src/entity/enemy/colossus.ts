@@ -64,10 +64,10 @@ class Walk extends Ability {
     if (!p) return
     const d = flat(p.pos, e.pos), dx = p.pos.x - e.pos.x, dz = p.pos.z - e.pos.z
     e.rot.y = Math.atan2(-dx, -dz)
-    if (d > SIGHT || d < REACH * .8 || Math.abs(p.pos.y - e.pos.y) > 8) return
+    if (d > (e.hunts ? SIGHT * 3 : SIGHT) || d < REACH * .8 || Math.abs(p.pos.y - e.pos.y) > 8) return
     const next = vec3(e.pos.x + dx * SPEED * dt / d, e.pos.y, e.pos.z + dz * SPEED * dt / d), feet = e.pos.y - LIFT
     const ground = physicsRaycast(e.game.device.physics, vec3(next.x, feet + 1, next.z), vec3(next.x, feet - 1.5, next.z)).hasHit
-    if (ground && flat(next, this.home) < LEASH) e.pos = next
+    if (ground && (e.hunts || flat(next, this.home) < LEASH)) e.pos = next
   }
 }
 
@@ -83,6 +83,7 @@ class ColossusNode extends ManagedNode {
 
 /** Skyshot's boss: a golem at 3.3x. Its stomp reaches most of its island, so stay in the air. */
 export class Colossus extends Entity {
+  static lift = LIFT
   health = 1200
   radius = 2.1
   scrap = 25

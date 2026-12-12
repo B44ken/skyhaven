@@ -31,6 +31,8 @@ export class Entity {
   scrap = 0
   /** A head sphere, lift above pos: shots there count double. */
   head?: { lift: number, r: number }
+  /** sent by a beacon: comes after you from farther, with no home to stay near */
+  hunts = false
   pos = vec3(0, 0, 0)
   vel = vec3(0, 0, 0)
   rot = vec3(0, 0, 0)
@@ -70,4 +72,5 @@ export class Entity {
   remove = () => this.game.remove(this)
 }
 
-export const registry: Record<string, new (game: Game, props: any) => Entity> = {}
+/** lift: how far its centre stands over the ground, for anything placed on it */
+export const registry: Record<string, (new (game: Game, props: any) => Entity) & { lift?: number }> = {}

@@ -1,4 +1,4 @@
-import { normalizeVec3, subtractVec3, vec3, type Vec3 } from '@babylonjs/lite'
+import { lengthVec3, normalizeVec3, subtractVec3, vec3, type Vec3 } from '@babylonjs/lite'
 import { Entity, registry } from '../index'
 import { Ability } from '../ability'
 import { Character } from '../body'
@@ -6,7 +6,7 @@ import { CapsuleHitbox } from '../hitbox'
 import { Camera } from './camera'
 import { Dash, Jump, Movement } from './abilities'
 import { Weapon } from '../../weapon'
-import { Npc } from '../quest'
+import { Npc, anchors } from '../quest'
 import { skill } from '../../game/save'
 
 // health comes back at REGEN hp/s once you've gone DELAY seconds unhurt
@@ -32,13 +32,20 @@ export class Player extends Entity {
   weapon = new Weapon(this)
   eye = () => (this.abilities.camera as Camera).eyePos()
 
-  /** no game over yet: back to the spawn at full health, and any quest under way is lost */
+  /** no game over yet: any quest under way is lost, and you're back at full health with a full mag at the start
+   *  or the nearest beacon you've shot down for good, whichever is closer to where you went down */
   die = () => {
     this.game.entities.forEach(e => e instanceof Npc && e.fail('You went down, and the beacons came back to full. Come and try again.'))
+    const d = (a: Vec3) => lengthVec3(subtractVec3(a, this.pos))
+    const at = [vec3(this.spawn.x, this.spawn.y, this.spawn.z), ...anchors(this.game).map(b => vec3(b.x, b.y + 1.2, b.z))].reduce((a, b) => d(b) < d(a) ? b : a)
     this.health = maxHealth()
     this.energy = 100
+    this.grace = 0
     this.vel = vec3(0, 0, 0)
-    this.hitbox.cc.setPosition(vec3(this.spawn.x, this.spawn.y, this.spawn.z))
+    this.weapon.mag = this.weapon.gun.mag
+    this.weapon.reloading = 0
+    this.hitbox.cc.setPosition(at)
+    Object.assign(this.pos, at)
   }
 
   /** knocked away from where it came from, then half a second of i-frames */

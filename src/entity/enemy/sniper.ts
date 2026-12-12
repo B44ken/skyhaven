@@ -3,14 +3,14 @@ import { Entity, ManagedNode, registry } from '../index'
 import { Ability } from '../ability'
 import { find, model } from '../../render/models'
 
-const LIFT = 1.6, RANGE = 70, AIM = 4
+const LIFT = 1.6, AIM = 4
 
 /** Owner to the player's eye, if it's in range and nothing solid is in the way. */
 const sight = (e: Entity) => {
   const p = e.game.player
   if (!p) return
   const to = subtractVec3(p.eye(), e.pos), d = lengthVec3(to)
-  if (d > RANGE) return
+  if (d > (e.hunts ? 140 : 70)) return
   const ray = physicsRaycast(e.game.device.physics, addVec3(e.pos, scaleVec3(to, (e.radius + .1) / d)), addVec3(e.pos, to))
   if (!ray.hasHit || ray.body == p.hitbox.body) return to
 }
@@ -63,6 +63,7 @@ class SniperNode extends ManagedNode {
 
 /** Skyshot's sentinel turret: far off and anchored, you see the glint before you feel it. */
 export class Sniper extends Entity {
+  static lift = LIFT
   health = 120
   radius = .8
   scrap = 5
