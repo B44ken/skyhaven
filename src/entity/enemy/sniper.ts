@@ -32,7 +32,7 @@ class Snipe extends Ability {
     if (!this.charge) return void (seen && this.useSafe())
     if (!seen || this.owner.health < this.health) return void (this.charge = 0)
     if ((this.charge += dt) < AIM) return
-    this.owner.game.player?.hurt(40)
+    this.owner.game.player?.hurt(40, this.owner.pos)
     this.charge = 0
   }
 }

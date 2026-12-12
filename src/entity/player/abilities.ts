@@ -2,6 +2,7 @@ import { Ability } from '../ability'
 import type { Player } from './index'
 import type { Camera } from './camera'
 import type { CapsuleHitbox } from '../hitbox'
+import { skill } from '../../game/save'
 
 /** a wall jump on a wall, else a ground jump, a little coyote time off ledges, then one air jump (back on landing or a kill) */
 export class Jump extends Ability {
@@ -24,7 +25,7 @@ export class Jump extends Ability {
       if (!this.canDouble) return
       this.canDouble = false
     }
-    p.vel.y = this.speed
+    p.vel.y = this.speed + skill('jump boost')
     p.grounded = false
     this.coyote = 0
   }
@@ -43,9 +44,10 @@ export class Dash extends Ability {
   }
 
   use() {
-    const p = this.owner, d = (p.abilities.movement as Movement).dir
-    p.vel.x += d.x * this.speed
-    p.vel.z += d.z * this.speed
+    const p = this.owner, d = (p.abilities.movement as Movement).dir, s = this.speed + 1.4 * skill('dash boost')
+    p.vel.x += d.x * s
+    p.vel.z += d.z * s
+    ;(p.abilities.camera as Camera).feel({ fov: .5 })
   }
 }
 

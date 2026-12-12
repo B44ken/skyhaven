@@ -10,6 +10,10 @@ export class Camera extends Ability {
   eye = .67
   fov = 120 * Math.PI / 180
   zoom = 1
+  // view punches, 0..~1 each, the strongest pending one wins; they wear off on their own
+  shake = 0
+  kick = 0
+  fovKick = 0
 
   constructor(owner: Player, scene: SceneContext) {
     super(owner)
@@ -32,17 +36,27 @@ export class Camera extends Ability {
   }
   eyePos = (): Vec3 => vec3(this.owner.pos.x, this.owner.pos.y + this.eye, this.owner.pos.z)
 
+  feel({ fov = 0, shake = 0, kick = 0 }: { fov?: number, shake?: number, kick?: number }) {
+    this.fovKick = Math.max(this.fovKick, fov)
+    this.shake = Math.max(this.shake, shake)
+    this.kick = Math.max(this.kick, kick)
+  }
+
   tick(dt: number) {
     const { look } = this.owner.game.input, { x, z } = this.owner.vel
     this.look(look.x, look.y)
-    // widens with speed
-    const fov = (this.fov + Math.min(Math.max((Math.hypot(x, z) - 7) * .9, 0), 14) * Math.PI / 180) / this.zoom
+    this.shake *= Math.exp(-9 * dt)
+    this.kick *= Math.exp(-12 * dt)
+    this.fovKick *= Math.exp(-2.5 * dt)
+    // widens with speed, and punches out on a dash or a blast
+    const fov = (this.fov + (Math.min(Math.max((Math.hypot(x, z) - 7) * .9, 0), 14) + this.fovKick * 6) * Math.PI / 180) / this.zoom
     this.freecam.fov += (fov - this.freecam.fov) * Math.min(1, (this.zoom > 1 ? 20 : 8) * dt)
     this.update(this.owner.pos)
   }
 
   update(pos: Vec3) {
-    const cp = Math.cos(this.pitch), x = pos.x, y = pos.y + this.eye, z = pos.z
+    const a = this.shake * .12, j = () => (Math.random() * 2 - 1) * a
+    const cp = Math.cos(this.pitch), x = pos.x + j(), y = pos.y + this.eye + j(), z = pos.z + j()
     this.freecam.position.set(x, y, z)
     this.freecam.target.set(x + Math.sin(this.yaw) * cp, y + Math.sin(this.pitch), z - Math.cos(this.yaw) * cp)
   }

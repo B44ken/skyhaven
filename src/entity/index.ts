@@ -1,4 +1,4 @@
-import { vec3, SceneNode, createTransformNode, addVec3, scaleVec3, addToScene, removeFromScene } from '@babylonjs/lite'
+import { vec3, type Vec3, SceneNode, createTransformNode, addVec3, scaleVec3, addToScene, removeFromScene } from '@babylonjs/lite'
 import type { Ability } from './ability'
 import { Hitbox, SphereHitbox } from './hitbox'
 import type { Game } from '../game'
@@ -29,6 +29,8 @@ export class Entity {
   health = 1
   radius = 1
   scrap = 0
+  /** A head sphere, lift above pos: shots there count double. */
+  head?: { lift: number, r: number }
   pos = vec3(0, 0, 0)
   vel = vec3(0, 0, 0)
   rot = vec3(0, 0, 0)
@@ -50,7 +52,7 @@ export class Entity {
     this.node?.tick(dt)
   }
 
-  hurt = (n: number) => { this.health -= n }
+  hurt = (n: number, _from?: Vec3) => { this.health -= n }
 
   die = () => this.remove()
 

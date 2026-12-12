@@ -1,4 +1,4 @@
-import { vec3 } from '@babylonjs/lite'
+import { normalizeVec3, subtractVec3, vec3, type Vec3 } from '@babylonjs/lite'
 import { Entity, registry } from '../index'
 import { Ability } from '../ability'
 import { Character } from '../body'
@@ -7,10 +7,18 @@ import { Camera } from './camera'
 import { Dash, Jump, Movement } from './abilities'
 import { Weapon } from '../../weapon'
 import { Npc } from '../quest'
+import { skill } from '../../game/save'
+
+// health comes back at REGEN hp/s once you've gone DELAY seconds unhurt
+const DELAY = 6, REGEN = 12
+export const maxHealth = () => 75 + 25 * skill('vitality')
 
 export class Player extends Entity {
-  health = 100
+  health = maxHealth()
   energy = 100
+  /** i-frames after a hit, seconds */
+  grace = 0
+  sinceHurt = 0
   spawn = { ...this.pos }
   hitbox: CapsuleHitbox = new CapsuleHitbox(this)
   abilities: Record<string, Ability> = {
@@ -27,20 +35,42 @@ export class Player extends Entity {
   /** no game over yet: back to the spawn at full health, and any quest under way is lost */
   die = () => {
     this.game.entities.forEach(e => e instanceof Npc && e.fail('You went down, and the beacons came back to full. Come and try again.'))
-    this.health = this.energy = 100
+    this.health = maxHealth()
+    this.energy = 100
     this.vel = vec3(0, 0, 0)
     this.hitbox.cc.setPosition(vec3(this.spawn.x, this.spawn.y, this.spawn.z))
   }
 
-  /** a kill refills energy and the air jump */
+  /** knocked away from where it came from, then half a second of i-frames */
+  hurt = (n: number, from?: Vec3) => {
+    if (n <= 0 || this.grace > 0) return
+    this.grace = .5
+    this.sinceHurt = 0
+    this.health -= n
+    ;(this.abilities.camera as Camera).feel({ shake: .3 })
+    if (!from) return
+    const a = normalizeVec3(subtractVec3(this.pos, from))
+    this.vel.x += a.x * 5
+    this.vel.z += a.z * 5
+    this.vel.y = Math.max(this.vel.y, 4)
+  }
+
+  /** a kill refills energy and the air jump, and covers you through its blast */
   kill = () => {
+    this.grace = Math.max(this.grace, .6)
     this.energy = Math.min(100, this.energy + 30)
     ;(this.abilities.jump as Jump).canDouble = true
   }
 
   tick(dt: number) {
-    this.energy = Math.min(100, this.energy + 2 * dt)
+    const fall = -this.vel.y, was = this.grounded
+    this.grace = Math.max(0, this.grace - dt)
+    if ((this.sinceHurt += dt) > DELAY) this.health = Math.min(maxHealth(), this.health + REGEN * dt)
+    this.energy = Math.min(100, this.energy + (2 + 2 * skill('energy regen')) * dt)
     super.tick(dt)
+    if (this.grounded && !was && fall > 7) (this.abilities.camera as Camera).feel({ shake: fall * .008, kick: .25 })
+    // fell off the world: 25m under the lowest island
+    if (this.pos.y < Math.min(-40, ...this.game.solids.map(s => s.min.y - 25))) this.die()
     this.weapon.tick(dt)
   }
 }

@@ -1,4 +1,4 @@
-import { addVec3, createStandardMaterial, createTube, normalizeVec3, physicsRaycast, scaleVec3, setMeshVisible, subtractVec3, vec3 } from '@babylonjs/lite'
+import { createStandardMaterial, createTube, physicsRaycast, setMeshVisible, vec3 } from '@babylonjs/lite'
 import { Entity, ManagedNode, registry } from '../index'
 import { Ability } from '../ability'
 import { model } from '../../render/models'
@@ -38,17 +38,15 @@ class Stomp extends Ability {
     this.ring.scaling.set(this.wave, h, this.wave)
     if (!this.hit && above > -1 && above < h && Math.abs(flat(p.pos, e.pos) - this.wave) < .6) {
       this.hit = true
-      p.hurt(40)
+      p.hurt(40, e.pos)
     }
   }
 }
 
-/** Up close it hits you and knocks you back. */
+/** Up close it hits you, which knocks you back. */
 class Punch extends Ability {
   use() {
-    const p = this.owner.game.player!, away = normalizeVec3(subtractVec3(p.pos, this.owner.pos))
-    p.hurt(40)
-    p.vel = addVec3(p.vel, scaleVec3(away, 8))
+    this.owner.game.player!.hurt(40, this.owner.pos)
   }
 
   tick() {
@@ -88,6 +86,7 @@ export class Colossus extends Entity {
   health = 1200
   radius = 2.1
   scrap = 25
+  head = { lift: 2.4, r: .8 }
   node: ManagedNode = new ColossusNode(this)
   abilities: Record<string, Ability> = { walk: new Walk(this), punch: new Punch(this), stomp: new Stomp(this) }
 }
