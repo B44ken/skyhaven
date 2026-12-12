@@ -72,6 +72,13 @@ export class Player extends Entity {
     this.vel.y = Math.max(this.vel.y, 4)
   }
 
+  /** Is a sphere of radius r at c touching your upright capsule? */
+  touches = (c: Vec3, r: number) => {
+    const d = subtractVec3(this.pos, c), { radius, height } = this.hitbox
+    d.y = Math.max(Math.abs(d.y) - (height / 2 - radius), 0)
+    return lengthVec3(d) <= r
+  }
+
   hurtFrom = { at: -Infinity, angle: 0 }
   combo = new Combo()
   /** the last combo paid out, for the hud */

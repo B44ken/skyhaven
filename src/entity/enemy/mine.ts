@@ -1,4 +1,4 @@
-import { createBox, createStandardMaterial, lengthVec3, subtractVec3, vec3 } from '@babylonjs/lite'
+import { createBox, createStandardMaterial, vec3 } from '@babylonjs/lite'
 import { ManagedNode, registry } from '../index'
 import { Ability } from '../ability'
 import { kill } from '../blast'
@@ -22,11 +22,7 @@ class MineNode extends ManagedNode {
 /** goes off on touch: its own blast, so it hurts */
 class Detonate extends Ability<Mine> {
   tick() {
-    const p = this.owner.game.player
-    if (!p) return
-    const d = subtractVec3(p.pos, this.owner.pos), { radius, height } = p.hitbox
-    d.y = Math.max(Math.abs(d.y) - (height / 2 - radius), 0)
-    if (lengthVec3(d) <= 1.4) kill(this.owner, false)
+    if (this.owner.game.player?.touches(this.owner.pos, 1.4)) kill(this.owner, false)
   }
 }
 

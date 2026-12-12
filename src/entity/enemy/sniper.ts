@@ -4,7 +4,7 @@ import { ManagedNode, registry } from '../index'
 import { Enemy } from './index'
 import { Ability } from '../ability'
 import { find, model } from '../../render/models'
-import { BoltTurret } from './drone'
+import { BoltTurret } from './bolt'
 
 const LIFT = 1.6, AIM = 4
 
