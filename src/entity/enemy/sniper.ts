@@ -65,6 +65,7 @@ class SniperNode extends ManagedNode {
 export class Sniper extends Entity {
   health = 120
   radius = .8
+  scrap = 5
   node: ManagedNode = new SniperNode(this)
   abilities: Record<string, Ability> = { snipe: new Snipe(this) }
 }

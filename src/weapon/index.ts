@@ -1,8 +1,9 @@
-import { addVec3, createTransformNode, crossVec3, decomposeMat4, normalizeVec3, physicsRaycast, scaleVec3, vec3 } from '@babylonjs/lite'
+import { addVec3, createTransformNode, crossVec3, decomposeMat4, normalizeVec3, physicsRaycast, scaleVec3, setMeshVisible, vec3 } from '@babylonjs/lite'
 import type { Camera } from '../entity/player/camera'
 import type { Player } from '../entity/player'
 import { model } from '../render/models'
-import { guns, type Gun } from './guns'
+import { commit, save } from '../game/save'
+import { guns, type Gun, type GunName } from './guns'
 import { WeaponView } from './view'
 
 // bloom wears off at RECOVER rad/s plus PROP of what's built up, so a long spray drains within a reload
@@ -12,16 +13,41 @@ const tri = () => (Math.random() + Math.random() + Math.random() - 1.5) / 1.5
 export class Weapon {
   root = createTransformNode('weapon')
   view: WeaponView
-  gun: Gun = guns.ak
+  models = Object.fromEntries(Object.keys(guns).map(n => [n, model(n)]))
+  mags: Record<string, number> = {}
+  name = save.gun as GunName
+  gun: Gun = guns[this.name]
   mag = this.gun.mag
-  reserve = this.gun.mag * this.gun.refills
+  reserve = save.ammo[this.name] ?? this.gun.mag * this.gun.refills
   heat = 0
   last = -Infinity
   reloading = 0
 
   constructor(public player: Player) {
-    this.root.children.push(model('ak'))
+    this.root.children.push(...Object.values(this.models))
     this.view = new WeaponView(player.game.device.scene, this.root)
+    this.equip(this.name)
+  }
+
+  /** Keep the current gun's spare rounds in the save. */
+  stash = () => { save.ammo[this.name] = this.reserve }
+
+  equip = (name: GunName) => {
+    this.stash()
+    this.mags[this.name] = this.mag
+    this.gun = guns[this.name = save.gun = name]
+    this.mag = this.mags[name] ?? this.gun.mag
+    this.reserve = save.ammo[name] ?? this.gun.mag * this.gun.refills
+    this.reloading = 0
+    for (const n in this.models) setMeshVisible(this.models[n], n == name)
+    commit()
+  }
+
+  /** Another mag * refills rounds for a gun, carried or not. */
+  restock = (name: GunName) => {
+    const n = guns[name].mag * guns[name].refills
+    if (name == this.name) this.reserve += n
+    else save.ammo[name] = (save.ammo[name] ?? n) + n
   }
 
   get camera() { return this.player.abilities.camera as Camera }
@@ -56,6 +82,7 @@ export class Weapon {
       this.mag += n
       this.reserve -= n
     } else if (!this.reloading) {
+      save.guns.forEach((n, i) => input.pressed.has(`Digit${i + 1}`) && n != this.name && this.equip(n as GunName))
       if (input.pressed.has('KeyR') || !this.mag) this.reload()
       else if (input.held.has('Mouse0') && time - this.last >= gun.gap) this.fire()
     }

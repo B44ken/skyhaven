@@ -59,6 +59,7 @@ class Detonate extends Ability {
 export class Mine extends Entity {
   health = 2
   radius = 0.6
+  scrap = 1
 
   node: ManagedNode = new MineNode(this)
   abilities: Record<string, Ability> = {

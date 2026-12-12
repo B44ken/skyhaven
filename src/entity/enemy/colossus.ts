@@ -87,6 +87,7 @@ class ColossusNode extends ManagedNode {
 export class Colossus extends Entity {
   health = 1200
   radius = 2.1
+  scrap = 25
   node: ManagedNode = new ColossusNode(this)
   abilities: Record<string, Ability> = { walk: new Walk(this), punch: new Punch(this), stomp: new Stomp(this) }
 }

@@ -2,6 +2,7 @@ import { vec3, SceneNode, createTransformNode, addVec3, scaleVec3, addToScene, r
 import type { Ability } from './ability'
 import { Hitbox, SphereHitbox } from './hitbox'
 import type { Game } from '../game'
+import { commit, save } from '../game/save'
 
 export class ManagedNode {
   root: SceneNode
@@ -27,6 +28,7 @@ export class Entity {
   grounded = false
   health = 1
   radius = 1
+  scrap = 0
   pos = vec3(0, 0, 0)
   vel = vec3(0, 0, 0)
   rot = vec3(0, 0, 0)
@@ -41,7 +43,10 @@ export class Entity {
   tick(dt: number) {
     this.pos = addVec3(this.pos, scaleVec3(this.vel, dt))
     Object.values(this.abilities).forEach(a => a.tick(dt))
-    if(this.health <= 0) this.die()
+    if (this.health <= 0) {
+      if (this.scrap) save.scrap += this.scrap, commit()
+      this.die()
+    }
     this.node?.tick(dt)
   }
 
