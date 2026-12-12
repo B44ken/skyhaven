@@ -25,14 +25,25 @@ const dome = (engine: EngineContext) => {
   return m
 }
 
-/** skyshot's sky and light: gradient dome, sun disc, hemisphere fill and a sun, all from the world's colors */
+/** hemisphere fill and a sun, from the world's colors; the gun overlay uses these alone */
+export const lights = (scene: SceneContext) => {
+  const hemi = createHemisphericLight([0, 1, 0], 1)
+  hemi.diffuseColor = hex(sky)
+  hemi.groundColor = hex(ground)
+  addToScene(scene, hemi)
+  const light = createDirectionalLight(sunDir as V3, 1.6)
+  light.diffuse = hex(sun)
+  addToScene(scene, light)
+}
+
+/** skyshot's sky: gradient dome, sun disc and the lights */
 export class Sky {
   constructor(scene: SceneContext) {
     const engine = scene.surface.engine
     scene.clearColor = { r: horizon[0], g: horizon[1], b: horizon[2], a: 1 }
     if (fogDensity) setFog(scene, { mode: 2, density: fogDensity, start: 0, end: 1, color: horizon })
 
-    const domeMesh = dome(engine), disc = createSphere(engine, { segments: 12, diameter: R * .08 }), toSun = norm(sunDir.map(v => -v) as V3)
+    const domeMesh = dome(engine), disc = createSphere(engine, { segments: 12, diameter: R * .05 }), toSun = norm(sunDir.map(v => -v) as V3)
     disc.material = mat(sun, 0, { unlit: true })
     addToScene(scene, domeMesh)
     addToScene(scene, disc)
@@ -42,14 +53,6 @@ export class Sky {
       domeMesh.position.set(m[12], m[13], m[14])
       disc.position.set(m[12] + toSun[0] * R * .9, m[13] + toSun[1] * R * .9, m[14] + toSun[2] * R * .9)
     })
-
-    const hemi = createHemisphericLight([0, 1, 0], 1)
-    hemi.diffuseColor = hex(sky)
-    hemi.groundColor = hex(ground)
-    addToScene(scene, hemi)
-
-    const light = createDirectionalLight(sunDir as V3, 1.6)
-    light.diffuse = hex(sun)
-    addToScene(scene, light)
+    lights(scene)
   }
 }
