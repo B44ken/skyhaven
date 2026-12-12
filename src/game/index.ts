@@ -1,5 +1,7 @@
 import { Entity, registry } from '../entity'
+import '../entity/enemy/colossus'
 import '../entity/enemy/mine'
+import '../entity/enemy/sniper'
 import '../entity/enemy/spawner'
 import '../entity/island'
 import { Player } from '../entity/player'
