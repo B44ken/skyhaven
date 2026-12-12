@@ -3,7 +3,6 @@
 import { lengthVec3, physicsRaycast, subtractVec3, vec3, type SceneNode, type Vec3 } from '@babylonjs/lite'
 import type { Game } from '../game'
 import { commit, save } from '../game/save'
-import { say } from '../interface/hud'
 import { find, model } from '../render/models'
 import { Entity, ManagedNode, registry } from './index'
 import { Enemy } from './enemy'
@@ -105,6 +104,8 @@ export class Npc extends Entity {
   declare done?: string
   /** where they stand, in words, for anyone sent to them */
   declare hint?: string
+  /** keeps the shop: talking opens it, with the quest board on top */
+  declare shop?: boolean
   /** you've been within RANGE of a beacon: from then on leaving the fight loses the quest */
   reached = false
   gone = 0
@@ -145,17 +146,31 @@ export class Npc extends Entity {
     this.beacons = []
   }
 
+  /** E up close: a shopkeeper greets you and opens the shop, where their quests are taken and handed in; anyone else
+   *  moves their quest along. The very first quest (the tutorial) starts straight away. */
   talk = () => {
+    const q = this.quest, s = this.state.stage
+    if (!this.shop || s == 'offer' && this.state.i == 0 && this == givers(this.game)[0]) return this.advance()
+    const to = next(this.game)
+    if (s == 'offer' && q && !this.open) this.game.say(`The ${to?.name} needs you next${to?.hint ? `: ${to.hint}` : ''}.`)
+    else if (s == 'offer' && q) this.game.say("I've got work for you, when you're ready. It's on the board.")
+    else if (s == 'report') this.game.say("You're back. Your pay's on the board.")
+    else this.advance()
+    this.game.shop(this.name)
+  }
+
+  /** take the quest on offer, check on the one under way, or hand in the one that's done */
+  advance = () => {
     const q = this.quest
-    if (!q) return say(this.done ?? 'Nothing left for you here. Go explore.')
-    if (this.state.stage == 'offer' && !this.open) return say(`Not yet, runner. ${next(this.game)?.sendoff ?? ''}`)
-    if (this.state.stage == 'offer') return this.set('go'), this.light(q), say(q.brief)
-    if (this.state.stage == 'go') return say(this.objective())
+    if (!q) return this.game.say(this.done ?? 'Nothing left for you here. Go explore.')
+    if (this.state.stage == 'offer' && !this.open) return this.game.say(`Not yet, runner. ${next(this.game)?.sendoff ?? ''}`)
+    if (this.state.stage == 'offer') return this.set('go'), this.light(q), this.game.say(q.brief)
+    if (this.state.stage == 'go') return this.game.say(this.objective())
     this.drop()
     save.scrap += q.reward
     this.state.i++
     this.set('offer')
-    say(`${q.outro} (+${q.reward} scrap)`)
+    this.game.say(`${q.outro} (+${q.reward} scrap)`)
   }
 
   /** the quest under way is lost: everything it lit goes out, and it's back on offer */
@@ -164,7 +179,7 @@ export class Npc extends Entity {
     this.drop()
     this.gone = 0
     this.set('offer')
-    say(why)
+    this.game.say(why)
   }
 
   objective = () => {
@@ -185,12 +200,12 @@ export class Npc extends Entity {
     if (this.state.stage != 'go' || !this.beacons.length || !p) return
     if (!this.left) {
       this.set('report')
-      return say(this.beacons.length > 1 ? "That's all of them dark. Come back to me." : "It's dark. Come back to me.")
+      return this.game.say(this.beacons.length > 1 ? "That's all of them dark. Come back to me." : "It's dark. Come back to me.")
     }
     const away = Math.min(...this.beacons.filter(b => b.health > 0).map(b => lengthVec3(subtractVec3(p.pos, b.pos))))
     if (away < RANGE) this.reached = true
     if (!this.reached || away < LEAVE) return void (this.gone = 0)
-    if (!this.gone) say(`You're leaving the fight! Get back to the beacon${this.left > 1 ? 's' : ''} or it's lost.`)
+    if (!this.gone) this.game.say(`You're leaving the fight! Get back to the beacon${this.left > 1 ? 's' : ''} or it's lost.`)
     if ((this.gone += dt) > GRACE) this.fail('You ran. The beacons are back to full. Come and try again.')
   }
 }

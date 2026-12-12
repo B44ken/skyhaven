@@ -1,16 +1,18 @@
 // skyshot's maps: a heading-up minimap (RANGE m to the rim) with the live quest pinned to its edge, and M for a
 // north-up map of the whole sky where a click drops a waypoint
+import { useEffect, useLayoutEffect, useRef, type MouseEvent } from 'react'
 import type { Game } from '../game'
 import { Beacon, Npc, next } from '../entity/quest'
 import { Pad } from '../entity/pad'
+import { Enemy } from '../entity/enemy'
 import { islands } from '../entity/island'
 
 /** each island's footprint, low to high */
 const boxes = islands.map(({ pos: { x, y, z }, size: [w, h, d] }) => ({ min: { x: x - w / 2, y: y - h / 2, z: z - d / 2 }, max: { x: x + w / 2, y: y + h / 2, z: z + d / 2 } })).sort((a, b) => a.max.y - b.max.y)
-import { Enemy } from '../entity/enemy'
 
 const RANGE = 140, NEAR = 60
-export const map = { open: false, waypoint: undefined as { x: number, z: number } | undefined }
+/** the waypoint you dropped on the big map */
+export const waypoint = { at: undefined as { x: number, z: number } | undefined }
 
 type View = { toScreen: (x: number, z: number) => [number, number], k: number }
 
@@ -53,7 +55,7 @@ const draw = (game: Game, g: CanvasRenderingContext2D, W: number, H: number, v: 
     if (waiting) g.fillText('!', x, y + .5 * u)
     if (!mini) g.fillStyle = '#fff', g.fillText(n.name, x, y - 14 * u)
   })
-  if (map.waypoint) pin(map.waypoint.x, map.waypoint.z, (x, y) => {
+  if (waypoint.at) pin(waypoint.at.x, waypoint.at.z, (x, y) => {
     const r = 6 * u
     g.fillStyle = '#7eeaff', g.strokeStyle = '#0b1a26', g.lineWidth = r / 4
     g.beginPath(), g.moveTo(x, y - r), g.lineTo(x + r, y), g.lineTo(x, y + r), g.lineTo(x - r, y), g.closePath(), g.fill(), g.stroke()
@@ -65,53 +67,52 @@ const draw = (game: Game, g: CanvasRenderingContext2D, W: number, H: number, v: 
   g.restore()
 }
 
-/** the minimap in the corner, and the big map while it's open; returns the per-frame draw */
-export const maps = (game: Game, hud: HTMLElement) => {
-  const mini = hud.appendChild(Object.assign(document.createElement('canvas'), { className: 'minimap' }))
-  const big = document.body.appendChild(Object.assign(document.createElement('canvas'), { id: 'map', hidden: true }))
-  let fit = { k: 1, cx: 0, cz: 0, W: 0, H: 0 }
-  const size = (c: HTMLCanvasElement) => {
-    const W = Math.round(c.clientWidth * devicePixelRatio), H = Math.round(c.clientHeight * devicePixelRatio)
-    if (c.width != W || c.height != H) c.width = W, c.height = H
-    return [W, H]
-  }
-  const toggle = (open: boolean) => {
-    big.hidden = !(map.open = open)
-    if (open) return document.exitPointerLock(), requestAnimationFrame(frame)
-    game.device.canvas.requestPointerLock()
-    // the menu shows if the mouse isn't taken back
-    document.dispatchEvent(new Event('pointerlockchange'))
-  }
-  addEventListener('keydown', e => {
-    if (e.code == 'KeyM' && game.player && (map.open || document.pointerLockElement == game.device.canvas)) toggle(!map.open)
-    else if (e.code == 'Escape' && map.open) toggle(false)
-  })
-  // left-handed: facing north (-z) puts -x on the right, so x runs right to left
-  big.onmousedown = e => {
-    const { k, cx, cz, W, H } = fit, x = cx - (e.offsetX * devicePixelRatio - W / 2) / k, z = cz + (e.offsetY * devicePixelRatio - H / 2) / k
-    map.waypoint = e.button == 2 || (map.waypoint && Math.hypot(map.waypoint.x - x, map.waypoint.z - z) * k < 12 * devicePixelRatio) ? undefined : { x, z }
-  }
-  big.oncontextmenu = e => e.preventDefault()
-  const drawMini = () => {
-    const p = game.player
-    if (!p) return
+/** a canvas's backing size, kept at its css size times the pixel ratio */
+const size = (c: HTMLCanvasElement) => {
+  const W = Math.round(c.clientWidth * devicePixelRatio), H = Math.round(c.clientHeight * devicePixelRatio)
+  if (c.width != W || c.height != H) c.width = W, c.height = H
+  return [W, H]
+}
+
+/** heading up: forward (sin yaw, -cos yaw) points up the screen, screen right is (-cos yaw, -sin yaw). redrawn with the hud */
+export function Minimap({ game }: { game: Game }) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  useLayoutEffect(() => {
+    const p = game.player, mini = ref.current
+    if (!p || !mini) return
     const [W] = size(mini), R = W / 2, k = R / RANGE, c = Math.cos(p.camera.yaw), s = Math.sin(p.camera.yaw)
-    // heading up: forward (sin yaw, -cos yaw) points up the screen, screen right is (-cos yaw, -sin yaw)
     draw(game, mini.getContext('2d')!, W, W, { k, toScreen: (x, z) => {
       const dx = x - p.pos.x, dz = z - p.pos.z
       return [R + (-c * dx - s * dz) * k, R - (s * dx - c * dz) * k]
     } }, true)
+  })
+  return <canvas ref={ref} className="minimap" />
+}
+
+/** north-up, the whole sky; a click drops a waypoint, again on it (or right click) clears it. the game is paused under
+ *  it, so it draws itself */
+export function BigMap({ game }: { game: Game }) {
+  const ref = useRef<HTMLCanvasElement>(null), fit = useRef({ k: 1, cx: 0, cz: 0, W: 0, H: 0 })
+  useEffect(() => {
+    let raf = 0
+    const frame = () => {
+      raf = requestAnimationFrame(frame)
+      const big = ref.current
+      if (!big || !game.player) return
+      const [BW, BH] = size(big)
+      let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity
+      for (const { min, max } of boxes) x0 = Math.min(x0, min.x), x1 = Math.max(x1, max.x), z0 = Math.min(z0, min.z), z1 = Math.max(z1, max.z)
+      const pad = 40 * devicePixelRatio, bk = Math.min((BW - 2 * pad) / (x1 - x0 || 1), (BH - 2 * pad) / (z1 - z0 || 1)), f = fit.current = { k: bk, cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, W: BW, H: BH }
+      // left-handed: facing north (-z) puts -x on the right, so x runs right to left
+      draw(game, big.getContext('2d')!, BW, BH, { k: bk, toScreen: (x, z) => [BW / 2 - (x - f.cx) * bk, BH / 2 + (z - f.cz) * bk] }, false)
+    }
+    frame()
+    return () => cancelAnimationFrame(raf)
+  }, [game])
+  const click = (e: MouseEvent) => {
+    const { k, cx, cz, W, H } = fit.current, { offsetX, offsetY } = e.nativeEvent
+    const x = cx - (offsetX * devicePixelRatio - W / 2) / k, z = cz + (offsetY * devicePixelRatio - H / 2) / k, wp = waypoint.at
+    waypoint.at = e.button == 2 || (wp && Math.hypot(wp.x - x, wp.z - z) * k < 12 * devicePixelRatio) ? undefined : { x, z }
   }
-  // the game is paused under the big map, so it draws itself while open
-  const frame = () => {
-    if (!map.open || !game.player) return
-    requestAnimationFrame(frame)
-    const [BW, BH] = size(big)
-    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity
-    for (const { min, max } of boxes) x0 = Math.min(x0, min.x), x1 = Math.max(x1, max.x), z0 = Math.min(z0, min.z), z1 = Math.max(z1, max.z)
-    const pad = 40 * devicePixelRatio, bk = Math.min((BW - 2 * pad) / (x1 - x0 || 1), (BH - 2 * pad) / (z1 - z0 || 1))
-    fit = { k: bk, cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, W: BW, H: BH }
-    draw(game, big.getContext('2d')!, BW, BH, { k: bk, toScreen: (x, z) => [BW / 2 - (x - fit.cx) * bk, BH / 2 + (z - fit.cz) * bk] }, false)
-  }
-  return drawMini
+  return <canvas ref={ref} id="map" onMouseDown={click} onContextMenu={e => e.preventDefault()} />
 }

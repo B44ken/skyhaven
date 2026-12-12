@@ -12,9 +12,8 @@ import '../entity/pad'
 import '../entity/pickup'
 import '../entity/quest'
 import { Player } from '../entity/player'
-import { hud } from '../interface/hud'
 import { Input } from '../interface/input'
-import { menu } from '../interface/menu'
+import { mountUi, openShop } from '../interface/ui'
 import world from '../world/world.json'
 import { Device } from './device'
 import { Sky } from './sky'
@@ -26,8 +25,11 @@ export class Game {
     entities: Entity[] = []
     player?: Player
     time = 0
-    paused = false
-    draw = hud(this)
+    paused = true
+    /** what someone last said, as a subtitle up until `until` (ms, real time) */
+    line = { text: '', until: 0 }
+    /** redraws the ui after each step */
+    draw = mountUi(this)
 
     constructor() {
         (globalThis as any).game = this
@@ -41,6 +43,12 @@ export class Game {
         this.draw()
         this.input.clear()
     }
+
+    /** a line of dialogue, up long enough to read */
+    say = (text: string) => { this.line = { text, until: performance.now() + 2000 + text.split(' ').length * 300 } }
+
+    /** a shopkeeper's shop, with the quest board on top */
+    shop = (keeper: string) => openShop(this, keeper)
 
     /** a blast's flash, r m across at its widest */
     boom = (pos: Vec3, r: number) => this.add(new Boom(this, { pos, r }))
@@ -70,7 +78,6 @@ export class Game {
     start = async () => {
         await this.device.start()
         new Sky(this.device.scene)
-        menu(this)
         world.entities.forEach(this.spawn)
         await this.device.run(this.tick)
         return this
