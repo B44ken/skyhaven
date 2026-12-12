@@ -1,38 +1,52 @@
-import { addToScene, vec3 } from '@babylonjs/lite'
+// skyshot's launch pads: standing on one flings you along dir at speed, and up at up (both authored at gravity 25)
+import { addToScene, vec3, type Vec3 } from '@babylonjs/lite'
 import type { Game } from '../game'
-import { palette } from '../world/palette'
-import type { CapsuleHitbox } from './hitbox'
 import { Entity, ManagedNode, registry } from './index'
-import { padMeshes } from './island/model'
+import { model } from '../render/models'
 
-type Props = { pos: { x: number, y: number, z: number }, size: number[], dir: number[], speed: number, up: number, theme?: string }
+const GRAVITY = 20, K = Math.sqrt(GRAVITY / 25), COOLDOWN = .7
 
-/** launch pad: standing on it flings you along dir (speeds authored at gravity 25, scaled to ours so the arc keeps its shape) */
-class Pad extends Entity {
-  cooldown = 0
+class PadNode extends ManagedNode {
+  constructor(owner: Pad) {
+    super(owner)
+    const m = model('pad'), [sx, sz] = owner.size, side = Math.abs(owner.dir.x) > Math.abs(owner.dir.z)
+    // the model is 4x4 with its chevrons along z; size is world [x, z], so swap it when the pad faces sideways
+    m.scaling.set((side ? sz : sx) / 4, 1, (side ? sx : sz) / 4)
+    this.child(m)
+  }
+}
 
-  constructor(game: Game, public props: Props) {
+export class Pad extends Entity {
+  // ticked, but nothing to shoot
+  add = () => addToScene(this.game.device.scene, this.node.root)
+  cd = 0
+  dir: Vec3
+  size: number[]
+  speed: number
+  up: number
+
+  constructor(game: Game, props: { pos: Vec3, dir: number[], size?: number[], speed?: number, up?: number }) {
     super(game, props)
-    const [dx, , dz] = props.dir, [sx, sz] = props.size, sideways = Math.abs(dx) > Math.abs(dz)
-    this.rot = vec3(0, Math.atan2(-dx, -dz), 0)
-    this.node = new ManagedNode(this)
-    padMeshes(game.device.engine, palette(props.theme), sideways ? sz : sx, sideways ? sx : sz).forEach(this.node.child)
+    const [x, , z] = props.dir, l = Math.hypot(x, z) || 1
+    this.dir = vec3(x / l, 0, z / l)
+    this.size = props.size ?? [4, 4]
+    this.speed = props.speed ?? 18
+    this.up = props.up ?? 12
+    this.rot = vec3(0, Math.atan2(-this.dir.x, -this.dir.z), 0)
+    this.node = new PadNode(this)
   }
 
-  // no hitbox: pads can't be shot
-  add = () => addToScene(this.game.device.scene, this.node.root)
-
   tick(dt: number) {
-    this.node.tick(dt)
-    this.cooldown = Math.max(0, this.cooldown - dt)
-    const p = this.game.entities.find(e => e instanceof registry.Player)
-    if (!p || this.cooldown || !p.grounded) return
-    const { pos: { x, y, z }, size: [sx, sz], dir: [dx, , dz], speed, up } = this.props
-    const feet = p.pos.y - (p.hitbox as CapsuleHitbox).height / 2, l = Math.hypot(dx, dz), k = Math.sqrt(20 / 25)
-    if (Math.abs(p.pos.x - x) > sx / 2 || Math.abs(p.pos.z - z) > sz / 2 || Math.abs(feet - y) > .8) return
-    p.vel = vec3(dx / l * speed * k, Math.max(p.vel.y, up * k), dz / l * speed * k)
+    const p = this.game.player
+    this.cd = Math.max(0, this.cd - dt)
+    if (this.cd > 0 || !p?.grounded) return
+    const { radius, height } = p.hitbox, feet = p.pos.y - height / 2
+    if (Math.abs(p.pos.x - this.pos.x) > Math.max(.1, this.size[0] / 2 - radius) || Math.abs(p.pos.z - this.pos.z) > Math.max(.1, this.size[1] / 2 - radius)
+      || Math.abs(feet - this.pos.y) > .5) return
+    p.vel = vec3(this.dir.x * this.speed * K, Math.max(p.vel.y, this.up * K), this.dir.z * this.speed * K)
     p.grounded = false
-    this.cooldown = .7
+    p.camera.feel({ fov: 1 })
+    this.cd = COOLDOWN
   }
 }
 

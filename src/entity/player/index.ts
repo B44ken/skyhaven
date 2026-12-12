@@ -59,12 +59,16 @@ export class Player extends Entity {
     this.health -= n
     ;(this.abilities.camera as Camera).feel({ shake: .3 })
     if (!from) return
+    // where it came from on screen, for the hud: 0 ahead, 90 to the right
+    const yaw = this.camera.yaw, dx = from.x - this.pos.x, dz = from.z - this.pos.z
+    this.hurtFrom = { at: this.game.time, angle: Math.atan2(-dx * Math.cos(yaw) - dz * Math.sin(yaw), dx * Math.sin(yaw) - dz * Math.cos(yaw)) * 180 / Math.PI }
     const a = normalizeVec3(subtractVec3(this.pos, from))
     this.vel.x += a.x * 5
     this.vel.z += a.z * 5
     this.vel.y = Math.max(this.vel.y, 4)
   }
 
+  hurtFrom = { at: -Infinity, angle: 0 }
   combo = new Combo()
   /** the last combo paid out, for the hud */
   paid = { text: '', at: -Infinity }

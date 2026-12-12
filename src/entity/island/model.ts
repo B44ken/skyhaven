@@ -1,4 +1,4 @@
-// skyshot's island look, ported: grass top, dirt body, hanging rock; glass; walls; pads
+// skyshot's island look, ported: grass top, dirt body, hanging rock; glass; walls
 import { createBox, type EngineContext, type Mesh } from '@babylonjs/lite'
 import { clamp, hex, mat, mix, shade, Soup, type V3 } from '../../render/soup'
 
@@ -72,21 +72,4 @@ export const wallMeshes = (engine: EngineContext, P: Palette, [sx, sy, sz]: numb
   const n = clamp(Math.round(sy / 1.6), 1, 20)
   for (let i = 1; i < n; i++) b.box([0, -sy / 2 + i * sy / n, 0], [sx + .06, .12, sz + .08], shade(base, .75 + .1 * (i % 2)))
   return [b.build(engine, mat('#ffffff', .3))]
-}
-
-/** launch pad: dark base, glowing frame, chevrons pointing along -z */
-export const padMeshes = (engine: EngineContext, P: Palette, sx: number, sz: number): Mesh[] => {
-  const dark = hex('#262d38'), s = new Soup(91, .04), f = new Soup(92, 0), c = new Soup(93, 0), e = .1, y = .09
-  s.box([0, .04, 0], [sx, .08, sz], { t: hex('#39424f'), s: dark })
-  s.box([0, .085, 0], [sx - .5, .01, sz - .5], dark)
-  for (const m of [1, -1]) {
-    f.box([0, y, m * (sz / 2 - e / 2)], [sx, .05, e], [1, 1, 1])
-    f.box([m * (sx / 2 - e / 2), y, 0], [e, .05, sz - 2 * e], [1, 1, 1])
-  }
-  const n = clamp(Math.round(sz / 1.1), 1, 5), w = Math.min(sx * .36, 1.1), d = Math.min(.5, sz / (n + 1) * .7), th = d * .5, span = sz - 1.2
-  for (let i = 0; i < n; i++) {
-    const z0 = n == 1 ? 0 : span / 2 - i * span / (n - 1)
-    for (const m of [1, -1]) c.quad([0, .14, z0 - d / 2], [m * w, .14, z0 + d / 2], [m * w, .14, z0 + d / 2 + th], [0, .14, z0 - d / 2 + th], [1, 1, 1], [0, 0, z0])
-  }
-  return [s.build(engine, mat('#ffffff', .4)), f.build(engine, mat(P.trim, .35, { unlit: true })), c.build(engine, mat(P.accent, .35, { unlit: true }))]
 }
