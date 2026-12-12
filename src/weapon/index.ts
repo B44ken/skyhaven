@@ -14,6 +14,12 @@ import { dealt } from '../game/feedback'
 const RECOVER = .16, PROP = .8
 // a lunge costs this much energy; a swing animates over SWING s
 const LUNGE = 40, SWING = .3
+// skyshot's moving parts per shot: the part, how long, how far back, and whether it snaps back or is worked (out and in)
+const PARTS: Record<string, [string, number, number, boolean?]> = {
+  pistol: ['slide', .1, .08], deagle: ['slide', .16, .11], rifle: ['bolt', .08, .1], smg: ['bolt', .06, .08], auto: ['bolt', .08, .08],
+  ak: ['bolt', .07, .12], sniper: ['bolt', .9, .22, true], shotgun: ['pump', .5, .34, true], heavyshotgun: ['pump', .5, .34, true], scattergun: ['pump', .4, .3, true],
+}
+const rest = new WeakMap<object, number>()
 // v turned by unit quaternion q
 type Quat = { x: number, y: number, z: number, w: number }
 const turn = (v: Vec3, { x, y, z, w }: Quat) => {
@@ -186,10 +192,16 @@ export class Weapon {
     this.pose(time)
   }
 
-  /** the muzzle flash, skyshot's swing and stab poses on a blade, and an empty rpg tube until the reload lands */
+  /** the muzzle flash, the slide, bolt or pump working, skyshot's swing and stab poses on a blade, and an empty rpg tube until the reload lands */
   pose = (time: number) => {
     const m = this.models[this.name], blade = find(m, 'blade'), round = find(m, 'round'), flash = find(m, 'flash')
     if (flash) setMeshVisible(flash, time - this.last < .06)
+    const part = PARTS[this.name], node = part && find(m, part[0])
+    if (node) {
+      if (!rest.has(node)) rest.set(node, node.position.z)
+      const [, len, back, worked] = part, u = Math.min(1, (time - this.last) / len)
+      node.position.z = rest.get(node)! - (worked ? Math.sin(u * Math.PI) : 1 - u) * back
+    }
     if (round) { const s = this.mag ? 1 : 0; round.scaling.set(s, s, s) }
     if (!blade) return
     const swing = Math.min(1, (time - this.last) / SWING), stab = Math.min(1, (time - this.lunged) / SWING)
