@@ -2,11 +2,11 @@ import { Entity, registry } from '../entity'
 import '../entity/enemy/mine'
 import '../entity/enemy/spawner'
 import '../entity/island'
-import '../entity/pad'
 import '../entity/player'
 import world from '../world/world.json'
 import { Device } from './device'
 import { Sky } from './sky'
+import '../world/kinds'
 
 export class Game {
     device = new Device()

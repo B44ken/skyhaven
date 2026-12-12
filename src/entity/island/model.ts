@@ -1,85 +1,8 @@
-// skyshot's island look, ported: flat-shaded vertex-color "soup" meshes (grass top, dirt body, hanging rock; glass; walls)
-import { createBox, createMeshFromData, createStandardMaterial, type EngineContext, type Mesh, type StandardMaterialProps } from '@babylonjs/lite'
+// skyshot's island look, ported: grass top, dirt body, hanging rock; glass; walls; pads
+import { createBox, type EngineContext, type Mesh } from '@babylonjs/lite'
+import { clamp, hex, mat, mix, shade, Soup, type V3 } from '../../render/soup'
 
-type V3 = [number, number, number]
 export type Palette = Record<'platform' | 'trim' | 'wall' | 'rock' | 'grass' | 'accent', string>
-
-const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x))
-const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
-const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-const mix = (a: V3, b: V3, t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
-const shade = (c: V3, f: number): V3 => [clamp(c[0] * f, 0, 1), clamp(c[1] * f, 0, 1), clamp(c[2] * f, 0, 1)]
-const hex = (h: string): V3 => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255) as V3
-
-const rng = (seed: number) => {
-  let s = (seed * 2654435761 + 1013904223) >>> 0
-  return () => {
-    s = (s + 0x6d2b79f5) >>> 0
-    let t = s
-    t = Math.imul(t ^ (t >>> 15), t | 1)
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-}
-
-class Soup {
-  P: number[] = []
-  N: number[] = []
-  C: number[] = []
-  r: () => number
-  constructor(seed: number, public vary = .05) { this.r = rng(seed) }
-
-  tri(a: V3, b: V3, c: V3, col: V3, ref: V3) {
-    let n = cross(sub(b, a), sub(c, a))
-    const l = Math.hypot(...n)
-    if (l < 1e-9) return
-    const cen: V3 = [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3]
-    if (dot(n, sub(cen, ref)) < 0) { [b, c] = [c, b]; n = [-n[0], -n[1], -n[2]] }
-    const cc = shade(col, 1 + (this.r() - .5) * 2 * this.vary)
-    for (const p of [a, c, b]) { this.P.push(...p); this.N.push(n[0] / l, n[1] / l, n[2] / l); this.C.push(...cc, 1) }
-  }
-  quad = (a: V3, b: V3, c: V3, d: V3, col: V3, ref: V3) => { this.tri(a, b, c, col, ref); this.tri(a, c, d, col, ref) }
-
-  /** axis-aligned box centred on o, with top, bottom and side colors */
-  box(o: V3, [w, h, d]: V3, col: V3 | { t?: V3, b?: V3, s: V3 }) {
-    const { s, t = s, b = s } = Array.isArray(col) ? { s: col } : col
-    const v = (x: number, y: number, z: number): V3 => [o[0] + x * w / 2, o[1] + y * h / 2, o[2] + z * d / 2]
-    this.quad(v(-1, 1, -1), v(1, 1, -1), v(1, 1, 1), v(-1, 1, 1), t, o)
-    this.quad(v(-1, -1, -1), v(1, -1, -1), v(1, -1, 1), v(-1, -1, 1), b, o)
-    this.quad(v(-1, -1, 1), v(1, -1, 1), v(1, 1, 1), v(-1, 1, 1), s, o)
-    this.quad(v(-1, -1, -1), v(1, -1, -1), v(1, 1, -1), v(-1, 1, -1), s, o)
-    this.quad(v(1, -1, -1), v(1, -1, 1), v(1, 1, 1), v(1, 1, -1), s, o)
-    this.quad(v(-1, -1, -1), v(-1, -1, 1), v(-1, 1, 1), v(-1, 1, -1), s, o)
-  }
-
-  /** a 5-sided spike hanging from top down to tip */
-  spike(top: V3, tip: V3, r: number, col: V3) {
-    const ring: V3[] = Array.from({ length: 5 }, (_, k) => [top[0] + Math.sin(k * 1.2566) * r, top[1], top[2] - Math.cos(k * 1.2566) * r])
-    const mid: V3 = [top[0], (top[1] + tip[1]) / 2, top[2]]
-    ring.forEach((p, k) => this.tri(p, ring[(k + 1) % 5], tip, col, mid))
-  }
-
-  build(engine: EngineContext, material: StandardMaterialProps) {
-    const m = createMeshFromData(engine, 'soup', new Float32Array(this.P), new Float32Array(this.N),
-      Uint32Array.from({ length: this.P.length / 3 }, (_, i) => i), undefined, undefined, undefined, new Float32Array(this.C))
-    m.material = material
-    return m
-  }
-}
-
-const mats = new Map<string, StandardMaterialProps>()
-const mat = (color: string, spec: number, opts: { alpha?: number, emissive?: number, unlit?: boolean } = {}) => {
-  const key = `${color}|${spec}|${JSON.stringify(opts)}`
-  if (mats.has(key)) return mats.get(key)!
-  const c = hex(color), e = opts.emissive ?? 0, m = createStandardMaterial()
-  Object.assign(m, {
-    diffuseColor: c, ambientColor: shade(c, .22), specularColor: [.12 * spec, .14 * spec, .16 * spec], specularPower: 42,
-    alpha: opts.alpha ?? 1, emissiveColor: opts.unlit ? [1, 1, 1] : shade(c, e), disableLighting: !!opts.unlit,
-  })
-  mats.set(key, m)
-  return m
-}
 
 /** rock hanging under a rect: rings shrinking to a jagged point, plus a few stalactites */
 const rockUnder = (s: Soup, hx: number, hz: number, y0: number, depth: number, col: V3, deep: V3, tips: number) => {

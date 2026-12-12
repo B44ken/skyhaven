@@ -2,10 +2,10 @@ import { createPhysicsBody, createPhysicsShape, PhysicsMotionType, PhysicsShapeT
 import type { Game } from '../../game'
 import world from '../../world/world.json'
 import { Entity, ManagedNode, registry } from '../index'
-import { glassMeshes, islandMeshes, wallMeshes, type Palette } from './model'
+import { palette } from '../../world/palette'
+import { glassMeshes, islandMeshes, wallMeshes } from './model'
 
 type Props = { pos: Vec3, size: number[], style?: 'island' | 'glass' | 'wall', theme?: string }
-const themes = world.themes as Record<string, Partial<Palette>>
 const islands = world.entities.filter(e => e.type == 'Island') as unknown as Props[]
 
 /** room under an island before its hanging rock would poke into the highest island below it */
@@ -19,8 +19,7 @@ class IslandNode extends ManagedNode {
   constructor(owner: Island) {
     super(owner)
     const { size, style = 'island', theme } = owner.props, engine = owner.game.device.engine
-    const palette = { ...world.palette, ...themes[theme ?? ''] } as Palette
-    const meshes = style == 'glass' ? glassMeshes(engine, palette, size) : style == 'wall' ? wallMeshes(engine, palette, size) : islandMeshes(engine, palette, size, clearance(owner.props))
+    const meshes = style == 'glass' ? glassMeshes(engine, palette(theme), size) : style == 'wall' ? wallMeshes(engine, palette(theme), size) : islandMeshes(engine, palette(theme), size, clearance(owner.props))
     meshes.forEach(this.child)
 
     const physics = owner.game.device.physics
