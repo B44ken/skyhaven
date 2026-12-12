@@ -26,6 +26,7 @@ export class Entity {
   static = false
   grounded = false
   health = 1
+  radius = 1
   pos = vec3(0, 0, 0)
   vel = vec3(0, 0, 0)
   rot = vec3(0, 0, 0)
@@ -51,7 +52,7 @@ export class Entity {
   add = () => {
     if (!this.node) return
     addToScene(this.game.device.scene, this.node.root)
-    if (!this.static) this.hitbox = new SphereHitbox(this)
+    if (!this.static) this.hitbox = new SphereHitbox(this, this.radius)
   }
 
   dispose = () => {

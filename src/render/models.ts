@@ -8,7 +8,8 @@ export const loadModels = async (engine: EngineContext) => {
     sources[path.split('/').pop()!.replace('.glb', '')] = (await loadGltf(engine, url)).entities[0] as SceneNode))
 }
 
-const find = (n: SceneNode, name: string): SceneNode | undefined => {
+/** The node authored as name, wherever it sits under n. */
+export const find = (n: SceneNode, name: string): SceneNode | undefined => {
   if (n.name.replace(/(_clone)+$/, '') === name) return n
   for (const c of n.children) {
     const hit = find(c, name)
