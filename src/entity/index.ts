@@ -2,7 +2,6 @@ import { vec3, SceneNode, createTransformNode, addVec3, scaleVec3, addToScene, r
 import type { Ability } from './ability'
 import { Hitbox, SphereHitbox } from './hitbox'
 import type { Game } from '../game'
-import { emit } from '../game/events'
 
 export class ManagedNode {
   root: SceneNode
@@ -24,7 +23,6 @@ export class ManagedNode {
 }
 
 export class Entity {
-  type = ''
   static = false
   grounded = false
   health = 1
@@ -46,9 +44,7 @@ export class Entity {
     this.node?.tick(dt)
   }
 
-  hurt = (n: number) => {
-    if (this.health > 0 && (this.health -= n) <= 0) emit({ kind: 'kill', what: this.type })
-  }
+  hurt = (n: number) => { this.health -= n }
 
   die = () => this.remove()
 
