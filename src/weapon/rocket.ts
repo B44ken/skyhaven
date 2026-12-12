@@ -5,6 +5,7 @@ import { Entity, ManagedNode } from '../entity'
 import { blocked } from '../entity/enemy/drone'
 import { kill, knock } from '../entity/blast'
 import { model } from '../render/models'
+import { dealt } from '../game/feedback'
 
 const SPEED = 45, RADIUS = 6, FORCE = 12, DAMAGE = 150
 
@@ -38,6 +39,7 @@ export class Rocket extends Entity {
   boom = () => {
     const { game, pos } = this
     this.remove()
+    game.boom(pos, RADIUS * .5)
     knock(game, pos, RADIUS, true)
     for (const e of [...game.entities]) {
       if (!e.blast || e.health <= 0) continue
@@ -45,6 +47,7 @@ export class Rocket extends Entity {
       if (d >= RADIUS + e.radius) continue
       const fall = 1 - Math.max(0, d - e.radius) / RADIUS
       if ('impulse' in e) e.impulse = addVec3(e.impulse as Vec3, scaleVec3(d > .05 ? normalizeVec3(q) : vec3(0, 1, 0), FORCE * fall))
+      dealt(e, DAMAGE * fall, false)
       if ((e.health -= DAMAGE * fall) <= 0) kill(e, true)
     }
   }

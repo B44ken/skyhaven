@@ -8,6 +8,7 @@ import { commit, save } from '../game/save'
 import { guns, type Gun, type GunName } from './guns'
 import { WeaponView } from './view'
 import { Rocket } from './rocket'
+import { dealt } from '../game/feedback'
 
 // bloom wears off at RECOVER rad/s plus PROP of what's built up, so a long spray drains within a reload
 const RECOVER = .16, PROP = .8
@@ -78,7 +79,7 @@ export class Weapon {
     for (const e of [...player.game.entities]) {
       if (!e.blast || e.health <= 0) continue
       const d = subtractVec3(e.pos, eye), l = lengthVec3(d)
-      if (l < range + e.radius && dotVec3(d, f) / l > cone && !blocked(player.game, eye, addVec3(eye, scaleVec3(d, Math.max(0, l - .6) / l)))) e.hurt(dmg, eye)
+      if (l < range + e.radius && dotVec3(d, f) / l > cone && !blocked(player.game, eye, addVec3(eye, scaleVec3(d, Math.max(0, l - .6) / l)))) dealt(e, dmg, false), e.hurt(dmg, eye)
     }
   }
 
@@ -96,7 +97,7 @@ export class Weapon {
   launch = () => {
     const { game } = this.player, { camera } = this, eye = camera.eyePos()
     const f = camera.dir(), r = vec3(Math.cos(camera.yaw), 0, Math.sin(camera.yaw)), u = crossVec3(r, f)
-    const ray = physicsRaycast(game.device.physics, addVec3(eye, f), addVec3(eye, scaleVec3(f, 400)))
+    const ray = physicsRaycast(game.device.physics, addVec3(eye, f), addVec3(eye, scaleVec3(f, 400)), { shouldHitTriggers: true })
     const aim = ray.hasHit ? ray.hitPoint : addVec3(eye, scaleVec3(f, 400))
     const muzzle = addVec3(eye, addVec3(scaleVec3(f, .9), addVec3(scaleVec3(r, .25), scaleVec3(u, -.2))))
     camera.feel({ kick: 1, shake: .25, fov: .3 })
@@ -114,11 +115,12 @@ export class Weapon {
     this.heat += gun.bloom
     camera.feel(gun)
     // a headshot pellet counts twice; the nearest pellet on a target sets its range
-    const hits = new Map<Entity, number>(), range = new Map<Entity, number>()
+    const hits = new Map<Entity, number>(), range = new Map<Entity, number>(), heads = new Set<Entity>()
     for (let i = 0; i < gun.pellets; i++) {
       const d = normalizeVec3(addVec3(f, addVec3(scaleVec3(r, tri() * spread), scaleVec3(u, tri() * spread))))
-      const ray = physicsRaycast(game.device.physics, addVec3(eye, d), addVec3(eye, scaleVec3(d, 600)))
-      let t = ray.hasHit ? ray.hitDistance + 1 : Infinity, e = ray.hasHit ? game.entities.find(e => e.hitbox?.body === ray.body) : undefined, head = false
+      // enemy hitboxes are triggers, which rays skip unless asked; anything else a ray meets just stops the pellet
+      const ray = physicsRaycast(game.device.physics, addVec3(eye, d), addVec3(eye, scaleVec3(d, 600)), { shouldHitTriggers: true })
+      let t = ray.hasHit ? ray.hitDistance + 1 : Infinity, e = ray.hasHit ? game.entities.find(e => e.blast && e.hitbox?.body === ray.body) : undefined, head = false
       for (const q of game.entities) if (q.head) {
         const th = raySphere(eye, d, addVec3(q.pos, vec3(0, q.head.lift, 0)), q.head.r)
         if (th < t) t = th, e = q, head = true
@@ -126,8 +128,15 @@ export class Weapon {
       if (!e) continue
       hits.set(e, (hits.get(e) ?? 0) + (head ? 2 : 1))
       range.set(e, Math.min(range.get(e) ?? Infinity, t))
+      if (head) heads.add(e)
     }
-    for (const [e, n] of hits) e.hurt(n * gun.dmg * falloff(range.get(e)!))
+    // each pellet nudges what it hits along the shot
+    for (const [e, n] of hits) {
+      const d = n * gun.dmg * falloff(range.get(e)!)
+      if ('impulse' in e) e.impulse = addVec3(e.impulse as Vec3, scaleVec3(f, n * .5))
+      dealt(e, d, heads.has(e))
+      e.hurt(d)
+    }
   }
 
   tick = (dt: number) => {
@@ -153,9 +162,10 @@ export class Weapon {
     this.pose(time)
   }
 
-  /** skyshot's swing and stab poses on a blade, and an empty rpg tube until the reload lands */
+  /** the muzzle flash, skyshot's swing and stab poses on a blade, and an empty rpg tube until the reload lands */
   pose = (time: number) => {
-    const m = this.models[this.name], blade = find(m, 'blade'), round = find(m, 'round')
+    const m = this.models[this.name], blade = find(m, 'blade'), round = find(m, 'round'), flash = find(m, 'flash')
+    if (flash) setMeshVisible(flash, time - this.last < .06)
     if (round) { const s = this.mag ? 1 : 0; round.scaling.set(s, s, s) }
     if (!blade) return
     const swing = Math.min(1, (time - this.last) / SWING), stab = Math.min(1, (time - this.lunged) / SWING)

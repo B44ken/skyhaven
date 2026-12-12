@@ -35,6 +35,7 @@ export const kill = (first: Entity, byPlayer: boolean) => {
     e.die()
     if (!e.blast) continue
     const r = RADIUS * e.blast
+    game.boom(e.pos, r * .5)
     knock(game, e.pos, r, byPlayer)
     for (const o of game.entities) {
       if (o == e || !o.blast || o.health <= 0) continue

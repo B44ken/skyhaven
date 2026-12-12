@@ -1,6 +1,18 @@
 import type { Game } from '../game'
 import { save } from '../game/save'
 import { Npc, next } from '../entity/quest'
+import { FADE, HOLD, hits } from '../game/feedback'
+import type { Camera } from '../entity/player/camera'
+import type { Vec3 } from '@babylonjs/lite'
+
+/** where p lands on screen in css px, or undefined behind the camera */
+const project = ({ freecam: { position: o, target: t, fov } }: Camera, p: Vec3) => {
+  const f = [t.x - o.x, t.y - o.y, t.z - o.z], fl = Math.hypot(...f), v = [p.x - o.x, p.y - o.y, p.z - o.z]
+  f.forEach((_, i) => f[i] /= fl)
+  const rl = Math.hypot(f[2], f[0]), r = [f[2] / rl, 0, -f[0] / rl], u = [f[1] * r[2] - f[2] * r[1], f[2] * r[0] - f[0] * r[2], f[0] * r[1] - f[1] * r[0]]
+  const dot = (a: number[]) => a[0] * v[0] + a[1] * v[1] + a[2] * v[2], z = dot(f), k = innerHeight / 2 / Math.tan(fov / 2) / z
+  return z > .1 ? { x: innerWidth / 2 + dot(r) * k, y: innerHeight / 2 - dot(u) * k } : undefined
+}
 
 const line = Object.assign(document.createElement('p'), { id: 'say', hidden: true })
 let hide: ReturnType<typeof setTimeout>
@@ -11,10 +23,11 @@ export const say = (text: string) => {
   hide = setTimeout(() => line.hidden = true, 2000 + text.split(' ').length * 300)
 }
 
-/** Health, energy, scrap, quest objectives, the talk prompt, the combo, ammo and a crosshair ring sized to the current spread. Returns the per-tick draw. */
+/** Health, energy, scrap, quest objectives, the talk prompt, the combo, ammo, a crosshair ring sized to the current spread,
+ *  the hitmarker, where a hit came from and damage numbers. Returns the per-tick draw. */
 export const hud = (game: Game) => {
-  const el = Object.assign(document.createElement('div'), { id: 'hud', innerHTML: '<i></i><b></b><em></em><span class=goal></span><span class=prompt></span><span class=combo></span>' })
-  const [ring, ammo, hp, goal, prompt, combo] = el.children as unknown as HTMLElement[]
+  const el = Object.assign(document.createElement('div'), { id: 'hud', innerHTML: '<i></i><b></b><em></em><span class=goal></span><span class=prompt></span><span class=combo></span><s>✕</s><u></u>' })
+  const [ring, ammo, hp, goal, prompt, combo, mark, hurt] = el.children as unknown as HTMLElement[], nums = new Map<object, HTMLElement>()
   document.body.append(el, line)
   return () => {
     const w = game.player?.weapon
@@ -33,5 +46,23 @@ export const hud = (game: Game) => {
     combo.textContent = c.kills ? [`${c.kills}x · ${c.payout}`, ...c.tags].join(' · ') : game.time - p.paid.at < 2 ? p.paid.text : ''
     combo.style.opacity = c.kills ? `${.4 + .6 * c.fill}` : '1'
     ammo.textContent = w.gun.melee ? '' : w.reloading ? 'reloading' : `${w.mag} / ${w.reserve}`
+    mark.hidden = game.time - hits.at > .11
+    const since = game.time - p.hurtFrom.at
+    hurt.hidden = since > .7
+    hurt.style.opacity = `${1 - since / .7}`
+    hurt.style.transform = `rotate(${p.hurtFrom.angle}deg) translateY(-90px)`
+    // a number over each enemy you're hitting, fading once you stop
+    for (const [e, q] of hits.nums) {
+      const age = game.time - q.t, at = project(p.camera, { x: e.pos.x, y: e.pos.y + (e.head ? e.head.lift + e.head.r : e.radius) + .8, z: e.pos.z } as Vec3)
+      let n = nums.get(e)
+      if (age > HOLD + FADE || !game.entities.includes(e) && age > HOLD) { n?.remove(), nums.delete(e), hits.nums.delete(e); continue }
+      if (!n) nums.set(e, n = el.appendChild(Object.assign(document.createElement('span'), { className: 'num' })))
+      n.hidden = !at
+      if (!at) continue
+      n.textContent = `${Math.round(q.n)}`
+      n.style.translate = `calc(${at.x}px - 50%) ${at.y}px`
+      n.style.opacity = `${Math.min(1, 1 - (age - HOLD) / FADE)}`
+      n.style.color = q.head ? '#ff5a5a' : ''
+    }
   }
 }

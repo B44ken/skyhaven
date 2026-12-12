@@ -1,5 +1,6 @@
 import type { Vec3 } from '@babylonjs/lite'
 import { Entity, registry } from '../entity'
+import { Boom } from '../entity/boom'
 import '../entity/enemy/drone'
 import '../entity/enemy/golem'
 import '../entity/enemy/mine'
@@ -39,6 +40,9 @@ export class Game {
         this.draw()
         this.input.clear()
     }
+
+    /** a blast's flash, r m across at its widest */
+    boom = (pos: Vec3, r: number) => this.add(new Boom(this, { pos, r }))
 
     add = (ent: Entity) => {
         if (ent instanceof Player) this.player = ent
