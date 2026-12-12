@@ -1,7 +1,6 @@
 import { addVec3, decomposeMat4, physicsRaycast, scaleVec3 } from '@babylonjs/lite'
 import { Ability } from '../entity/ability'
 import { Entity, ManagedNode } from '../entity/index'
-import { Input } from '../interface/input'
 import { Camera } from '../entity/player/camera'
 import type { Player } from '../entity/player'
 import { akModel } from '../render/models'
@@ -12,8 +11,7 @@ export class ShootHitscan extends Ability {
   cooldown = 0.34
 
   tick() {
-    const input = this.owner.abilities.input as Input
-    if (input.held.has('Mouse0')) this.useSafe()
+    if (this.owner.game.input.held.has('Mouse0')) this.useSafe()
   }
 
   use() {

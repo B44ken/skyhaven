@@ -1,14 +1,9 @@
-import { Ability } from '../entity/ability'
-import type { Entity } from '../entity'
-
-export class Input extends Ability {
+export class Input {
   held = new Set<string>()
   pressed = new Set<string>()
   look = { x: 0, y: 0 }
 
-  constructor(owner: Entity, canvas: HTMLCanvasElement) {
-    super(owner)
-
+  constructor(canvas: HTMLCanvasElement) {
     addEventListener('keydown', e => {
       this.pressed.add(e.code)
       this.held.add(e.code)
@@ -39,7 +34,7 @@ export class Input extends Ability {
     return len ? { x: x / len, z: z / len } : { x: 0, z: 0 }
   }
 
-  tick() {
+  clear() {
     this.pressed.clear()
     this.look = { x: 0, y: 0 }
   }

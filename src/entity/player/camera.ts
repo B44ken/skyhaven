@@ -1,7 +1,6 @@
 import { createFreeCamera, type FreeCamera, type SceneContext, type Vec3, vec3 } from '@babylonjs/lite'
 import { Ability } from '../ability'
 import type { Player } from './index'
-import { Input } from '../../interface/input'
 
 export class Camera extends Ability {
   freecam: FreeCamera
@@ -31,8 +30,8 @@ export class Camera extends Ability {
   eyePos = (): Vec3 => vec3(this.owner.pos.x, this.owner.pos.y + this.eye, this.owner.pos.z)
 
   tick() {
-    const input = this.owner.abilities.input as Input
-    this.look(input.look.x, input.look.y)
+    const { look } = this.owner.game.input
+    this.look(look.x, look.y)
     this.update(this.owner.pos)
   }
 

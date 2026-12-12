@@ -1,7 +1,7 @@
 import { createBox, createStandardMaterial, lengthVec3, subtractVec3, addVec3, normalizeVec3, scaleVec3 } from '@babylonjs/lite'
 import { Entity, ManagedNode, registry } from '../index'
 import { Ability } from '../ability'
-import { Player } from '../player'
+import type { Player } from '../player'
 import type { SphereHitbox } from '../hitbox'
 
 class MineNode extends ManagedNode {
@@ -23,7 +23,7 @@ class TrackPlayer extends Ability {
   speed = 8
 
   tick() {
-    const player = this.owner.game.entities.find(e => e instanceof Player)
+    const { player } = this.owner.game
     if (!player) return
     const dist = lengthVec3(subtractVec3(player.pos, this.owner.pos))
     if(dist > this.radius) return
@@ -42,14 +42,14 @@ class Detonate extends Ability {
   }
 
   use() {
-    const player = this.owner.game.entities.find(e => e instanceof Player)
+    const { player } = this.owner.game
     if (!player || !this.touching(player)) return
     player.vel = addVec3(player.vel, scaleVec3(normalizeVec3(subtractVec3(player.pos, this.owner.pos)), this.power))
     player.vel.y += this.power
   }
 
   tick() {
-    const player = this.owner.game.entities.find(e => e instanceof Player)
+    const { player } = this.owner.game
     if (!player || !this.touching(player)) return
     this.use()
     this.owner.remove()

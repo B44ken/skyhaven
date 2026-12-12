@@ -1,4 +1,3 @@
-import { Input } from '../../interface/input'
 import { Entity, registry } from '../index'
 import { Ability } from '../ability'
 import { Character } from '../body'
@@ -10,12 +9,11 @@ import { Weapon } from '../../weapon'
 export class Player extends Entity {
   hitbox = new CapsuleHitbox(this)
   abilities: Record<string, Ability> = {
-    camera: new Camera(this, this.game.device.scene),
     movement: new Movement(this),
     jump: new Jump(this),
     dash: new Dash(this),
     body: new Character(this),
-    input: new Input(this, this.game.device.canvas)
+    camera: new Camera(this, this.game.device.scene),
   }
 
   weapon = new Weapon(this)

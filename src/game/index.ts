@@ -2,28 +2,40 @@ import { Entity, registry } from '../entity'
 import '../entity/enemy/mine'
 import '../entity/enemy/spawner'
 import '../entity/island'
-import '../entity/player'
+import { Player } from '../entity/player'
+import { Input } from '../interface/input'
 import world from '../world/world.json'
 import { Device } from './device'
 import { Sky } from './sky'
 
 export class Game {
     device = new Device()
+    input = new Input(this.device.canvas)
     entities: Entity[] = []
+    player?: Player
+    time = 0
+    paused = false
 
     constructor() {
         (globalThis as any).game = this
     }
 
-    tick = (dt: number) => this.entities.forEach(e => e.tick(dt))
+    tick = (dt: number) => {
+        if (this.paused) return
+        this.time += dt
+        this.entities.forEach(e => e.tick(dt))
+        this.input.clear()
+    }
 
     add = (ent: Entity) => {
+        if (ent instanceof Player) this.player = ent
         if (ent.node) ent.add()
         if (!ent.static) this.entities.push(ent)
     }
 
     remove = (e: Entity) => {
         this.entities = this.entities.filter(x => x != e)
+        if (e == this.player) this.player = undefined
         e.dispose()
     }
 

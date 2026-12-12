@@ -1,7 +1,6 @@
 import { vec3 } from '@babylonjs/lite'
 import { Ability } from '../ability'
 import { Player } from './index'
-import { Input } from '../../interface/input'
 import { Camera } from './camera'
 
 export class Jump extends Ability {
@@ -12,16 +11,16 @@ export class Jump extends Ability {
   cooldown = this.coyote
   
   tick() {
-    const input = this.owner.abilities.input as Input
+    const { input } = this.owner.game
     if (this.owner.grounded) {
-      this.lastGrounded = performance.now()
+      this.lastGrounded = this.owner.game.time
       this.hasDouble = true
     }
     if (input.pressed.has('Space')) this.useSafe()
   }
 
   use() {
-    const air = !this.owner.grounded && performance.now() - this.lastGrounded >= this.coyote * 1000
+    const air = !this.owner.grounded && this.owner.game.time - this.lastGrounded >= this.coyote
     if (air && !this.hasDouble) return
     if (air) this.hasDouble = false
     this.owner.vel = vec3(this.owner.vel.x, this.velocity, this.owner.vel.z)
@@ -32,12 +31,12 @@ export class Dash extends Ability {
   speed = 8
 
   tick() {
-    const input = this.owner.abilities.input as Input
+    const { input } = this.owner.game
     if (input.pressed.has('ShiftLeft')) this.useSafe()
   }
   
   use() {
-    const input = this.owner.abilities.input as Input
+    const { input } = this.owner.game
     const camera = this.owner.abilities.camera as Camera
     const { x, z } = input.moveInput()
     const f = camera.forward(), r = camera.right()
@@ -59,7 +58,7 @@ export class Movement extends Ability {
 
   tick(dt: number) {
     const p = this.owner as Player
-    const input = p.abilities.input as Input
+    const { input } = p.game
     const camera = p.abilities.camera as Camera
     const { x, z } = input.moveInput()
     const f = camera.forward(), r = camera.right()

@@ -9,7 +9,7 @@ export class Ability {
     use(dt = 0) {}
 
     useSafe(dt = 0) {
-        const now = performance.now() / 1000
+        const now = this.owner.game.time
         if (now - this.lastUsed < this.cooldown) return false
         this.lastUsed = now
         this.use(dt)
