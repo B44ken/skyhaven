@@ -6,11 +6,15 @@
     { "type": "Island", "pos": {"x": 12, "y": 0, "z": -22}, "size": [12, 4, 12] },
     { "type": "Colossus", "pos": {"x": 12, "y": 5.3, "z": -22} },
     { "type": "Sniper", "pos": {"x": -12, "y": -2.4, "z": -12} },
-    { "type": "Npc", "pos": {"x": -4, "y": -4, "z": 4}, "name": "warden","hint":"on the island you started on", "done": "That's everyone. The sky's ours again, runner. Thank you.", "quests": [
-      { "name": "near edge", "spawns": ["Mine", "Mine"], "reward": 12, "beacons": [{"x": 10, "y": -4, "z": 10}],
+    { "type": "Npc", "pos": {"x": -4, "y": -4, "z": 4}, "name": "warden", "hint": "on the island you started on", "done": "That's everyone. The sky's ours again, runner. Thank you.", "quests": [
+      { "name": "near edge", "spawns": ["Drone", "Drone", "Mine"], "reward": 12, "beacons": [{"x": 10, "y": -4, "z": 10}],
         "brief": "See that glow at the edge of the island? A beacon. Shoot it down before it fills the sky with mines.", "outro": "Edge is clear." },
-      { "name": "first light", "spawns": ["Mine", "Mine"], "reward": 12, "beacons": [{"x": 8, "y": 2, "z": -26}],
-        "brief": "Another one's lit, up on the high island this time. Mind the big one up there.", "outro": "Dark. That's how it starts. I trade scrap for steel, by the way." }
+      { "name": "first light", "spawns": ["Drone", "Drone", "Mine"], "reward": 12, "beacons": [{"x": 8, "y": 2, "z": -26}],
+        "brief": "Another one's lit, up on the high island this time. Mind the big one up there.", "outro": "Dark. That's how it starts. I trade scrap for steel, by the way." },
+      { "name": "twin signals", "spawns": ["Drone", "Drone", "Mine", "Brute", "Sentinel"], "reward": 28, "beacons": [{"x": -10, "y": -4, "z": 10}, {"x": 14, "y": 2, "z": -18}],
+        "brief": "Two at once now, one low and one high. They send heavier things, and turrets.", "outro": "Both dark. You're getting good at this." },
+      { "name": "far fields", "spawns": ["Drone", "Drone", "Mine", "Brute", "Sentinel", "Colossus", "Brute", "Drone"], "reward": 50, "beacons": [{"x": -8, "y": -4, "z": -8}, {"x": 8, "y": -4, "z": -2}, {"x": 9, "y": 2, "z": -25}],
+        "brief": "Three this time, and they'll send a colossus. Stay in the air.", "outro": "All three. I didn't think anyone could." }
     ] }
   ]
 }

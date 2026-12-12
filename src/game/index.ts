@@ -1,6 +1,7 @@
 import type { Vec3 } from '@babylonjs/lite'
 import { Entity, registry } from '../entity'
-import '../entity/enemy/colossus'
+import '../entity/enemy/drone'
+import '../entity/enemy/golem'
 import '../entity/enemy/mine'
 import '../entity/enemy/sniper'
 import '../entity/enemy/spawner'

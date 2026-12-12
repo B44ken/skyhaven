@@ -30,7 +30,8 @@ export class Player extends Entity {
   }
 
   weapon = new Weapon(this)
-  eye = () => (this.abilities.camera as Camera).eyePos()
+  get camera() { return this.abilities.camera as Camera }
+  eye = () => this.camera.eyePos()
 
   /** no game over yet: any quest under way is lost, and you're back at full health with a full mag at the start
    *  or the nearest beacon you've shot down for good, whichever is closer to where you went down */

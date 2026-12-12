@@ -2,6 +2,7 @@ import { addVec3, lengthVec3, physicsRaycast, scaleVec3, subtractVec3 } from '@b
 import { Entity, ManagedNode, registry } from '../index'
 import { Ability } from '../ability'
 import { find, model } from '../../render/models'
+import { BoltTurret } from './drone'
 
 const LIFT = 1.6, AIM = 4
 
@@ -39,6 +40,7 @@ class Snipe extends Ability {
 
 class SniperNode extends ManagedNode {
   model = model('sentinel')
+  charge = () => (this.owner.abilities.snipe as Snipe | undefined)?.charge ?? 0
   yaw = find(this.model, 'yaw')!
   pitch = find(this.model, 'pitch')!
   glint = find(this.model, 'glint')!
@@ -50,7 +52,7 @@ class SniperNode extends ManagedNode {
   }
 
   tick() {
-    const p = this.owner.game.player, f = (this.owner.abilities.snipe as Snipe).charge / AIM, s = f ? .3 + f * f * 2.2 : 0
+    const p = this.owner.game.player, f = this.charge() / AIM, s = f ? .3 + f * f * 2.2 : 0
     if (p) {
       const d = subtractVec3(p.eye(), this.owner.pos)
       this.yaw.rotation.set(0, Math.atan2(-d.x, -d.z), 0)
@@ -72,3 +74,15 @@ export class Sniper extends Entity {
 }
 
 registry.Sniper = Sniper
+
+/** a fixed turret on the same mount: no long shot, but it fires leading bolts whenever it sees you */
+export class Sentinel extends Entity {
+  static lift = LIFT
+  health = 160
+  radius = .8
+  scrap = 3
+  node: ManagedNode = new SniperNode(this)
+  abilities: Record<string, Ability> = { turret: new BoltTurret(this, 42, 1.15) }
+}
+
+registry.Sentinel = Sentinel
