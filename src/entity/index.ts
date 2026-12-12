@@ -3,6 +3,7 @@ import type { Ability } from './ability'
 import { Hitbox, SphereHitbox } from './hitbox'
 import type { Game } from '../game'
 import { kill } from './blast'
+import { Bar } from './bar'
 
 export class ManagedNode {
   root: SceneNode
@@ -40,6 +41,7 @@ export class Entity {
   rot = vec3(0, 0, 0)
   node!: ManagedNode
   hitbox?: Hitbox
+  bar?: Bar
   abilities: Record<string, Ability> = {}
 
   constructor(public game: Game, props: Record<string, any>) {
@@ -50,6 +52,7 @@ export class Entity {
     this.pos = addVec3(this.pos, scaleVec3(this.vel, dt))
     Object.values(this.abilities).forEach(a => a.tick(dt))
     if (this.health <= 0) return kill(this, true)
+    this.bar?.tick()
     this.node?.tick(dt)
   }
 
@@ -61,10 +64,13 @@ export class Entity {
     if (!this.node) return
     addToScene(this.game.device.scene, this.node.root)
     if (!this.static) this.hitbox = new SphereHitbox(this, this.radius)
+    // enemies (anything that goes off) show their health once hurt
+    if (this.blast && isFinite(this.health) && this.health > 1) this.bar = new Bar(this)
   }
 
   dispose = () => {
     this.hitbox?.dispose()
+    this.bar?.dispose()
     if (this.node) removeFromScene(this.game.device.scene, this.node.root)
   }
 

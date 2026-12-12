@@ -4,6 +4,9 @@
     { "type": "MineSpawner", "pos": {"x": 0, "y": 0, "z": -10} },
     { "type": "Island", "pos": {"x": 0, "y": -6, "z": 0}, "size": [30, 4, 30] },
     { "type": "Island", "pos": {"x": 12, "y": 0, "z": -22}, "size": [12, 4, 12] },
+    { "type": "Pad", "pos": {"x": 6, "y": -4, "z": -8}, "dir": [6, 0, -14], "size": [3, 3], "speed": 16, "up": 18 },
+    { "type": "Pickup", "pos": {"x": -6, "y": -3, "z": -2} },
+    { "type": "Pickup", "pos": {"x": 16, "y": 3, "z": -26} },
     { "type": "Colossus", "pos": {"x": 12, "y": 5.3, "z": -22} },
     { "type": "Sniper", "pos": {"x": -12, "y": -2.4, "z": -12} },
     { "type": "Npc", "pos": {"x": -4, "y": -4, "z": 4}, "name": "warden", "hint": "on the island you started on", "done": "That's everyone. The sky's ours again, runner. Thank you.", "quests": [
