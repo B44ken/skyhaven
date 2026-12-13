@@ -1,22 +1,13 @@
 import { type EngineContext, type Mesh, type SceneNode } from '@babylonjs/lite'
 import type { Game } from '../game'
+import { look } from '../render/models'
 import { propModel } from '../render/props'
-import { at, hex, mat, mix, rng, Soup } from '../render/soup'
-import { palette } from '../world/palette'
+import { at, mat, rng, Soup } from '../render/soup'
 import { Entity, ManagedNode, registry } from './index'
 
 type Kind = 'tree' | 'crystal' | 'ruin' | 'pylon' | 'arch' | 'windmill' | 'cloud'
 type Props = { pos: { x: number, y: number, z: number }, kind: Kind, scale?: number, yaw?: number, theme?: string }
 
-const look = (key: string, theme?: string) => {
-  const p = palette(theme), [slot, kind] = key.replace(/(_clone)+$/, '').split(':')
-  const derived: Record<string, string> = { stone: mixHex(p.rock, '#b4aea0', .5), plaster: mixHex(p.wall, '#f1e8d6', .65) }
-  const color = slot.startsWith('#') ? slot : derived[slot] ?? p[slot as keyof typeof p]
-  return kind == 'glow' ? mat(color, 0, { unlit: true })
-    : kind == 'crystal' ? mat(color, 1.6, { emissive: .55 })
-    : kind == 'metal' ? mat(color, 1.5) : mat(color, kind == 'cloth' ? .25 : .12)
-}
-const mixHex = (a: string, b: string, t: number) => '#' + mix(hex(a), hex(b), t).map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join('')
 
 /** a puffy cloud of flattened blobs, lit a little from inside */
 const cloud = (engine: EngineContext, seed: number) => {
