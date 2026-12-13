@@ -1,5 +1,5 @@
 // the player's hand: every gun's state, which one is out, number keys to swap, and how the held gun moves and animates
-import { createTransformNode, crossVec3, decomposeMat4, setMeshVisible, subtractVec3, vec3, type Vec3 } from '@babylonjs/lite'
+import { createTransformNode, crossVec3, decomposeMat4, setMeshVisible, vec3, type SceneNode, type Vec3 } from '@babylonjs/lite'
 import type { Camera } from '../entity/player/camera'
 import type { Player } from '../entity/player'
 import { find, model } from '../render/models'
@@ -25,7 +25,19 @@ const turn = (v: Vec3, { x, y, z, w }: Quat) => {
   const tx = 2 * (y * v.z - z * v.y), ty = 2 * (z * v.x - x * v.z), tz = 2 * (x * v.y - y * v.x)
   return vec3(v.x + w * tx + y * tz - z * ty, v.y + w * ty + z * tx - x * tz, v.z + w * tz + x * ty - y * tx)
 }
-const unturn = (v: Vec3, q: Quat) => turn(v, { x: -q.x, y: -q.y, z: -q.z, w: q.w })
+
+/** a gun's iron sights, as skyshot aims them: the rig (whose hip pose tilts the gun) and the rear sight on it, where
+ *  the sight sits in the gun's frame once the rig is squared up. null for a gun without (a real scope) */
+type Irons = { rig: SceneNode, hip: Quat, at: Vec3 } | null
+const ironsOf = new WeakMap<object, Irons>()
+const irons = (m: SceneNode): Irons => {
+  if (ironsOf.has(m)) return ironsOf.get(m)!
+  const rig = find(m, 'rig'), sight = find(m, 'sight'), r = rig?.position, q = sight?.position, s = rig?.scaling.x ?? 1
+  // ponytail: the loader mirrors glbs in x, so x flips; read the mirror off the tree if a model ever comes in unmirrored
+  const it = rig && sight && r && q ? { rig, hip: (({ x, y, z, w }) => ({ x, y, z, w }))(rig.rotationQuaternion), at: vec3(-(r.x + s * q.x), r.y + s * q.y, r.z + s * q.z) } : null
+  ironsOf.set(m, it)
+  return it
+}
 
 const make = (player: Player, name: GunName): Weapon => {
   const { melee, rocket } = guns[name]
@@ -51,7 +63,7 @@ export class Loadout {
 
   get camera() { return this.player.abilities.camera as Camera }
   /** a rear sight to line up; without one a zooming gun has a real scope */
-  get irons() { return !!find(this.models[this.current.name], 'sight') }
+  get irons() { return !!irons(this.models[this.current.name]) }
 
   /** Keep every gun's spare rounds in the save. */
   stash = () => { for (const w of Object.values(this.weapons)) save.ammo[w.name] = w.reserve }
@@ -77,16 +89,17 @@ export class Loadout {
     const p = camera.eyePos(), q = decomposeMat4(camera.freecam.worldMatrix).rotation
     const f = camera.dir(), r = vec3(-Math.cos(camera.yaw), 0, -Math.sin(camera.yaw)), u = crossVec3(f, r), v = this.player.vel
     const walk = Math.min(1, Math.hypot(v.x, v.z) / 6), side = Math.sin(camera.bobT * .6) * .02 * walk, up = Math.abs(Math.cos(camera.bobT * .6)) * .02 * walk
-    // scoped, the rear sight slides onto the view's centre line (sway and bob mostly settle); a real scope drops the gun away
-    const sight = find(this.models[w.name], 'sight'), a = this.aim += ((w.scoped && sight ? 1 : 0) - this.aim) * Math.min(1, 14 * dt), h = 1 - a * .85
+    // scoped, the rig's hip tilt eases off and the rear sight slides onto the view's centre line, 1.1m ahead and a titch
+    // low so the gun hides less (sway and bob mostly settle); a real scope drops the gun away
+    const it = irons(this.models[w.name]), a = this.aim += ((w.scoped && it ? 1 : 0) - this.aim) * Math.min(1, 14 * dt), h = 1 - a * .85
     let o = vec3(0, 0, 0)
-    if (sight && a > .001) {
-      // the sight from the gun's root, in the gun's own frame (last frame's matrices, both from the same frame)
-      const root = decomposeMat4(this.root.worldMatrix), rel = unturn(subtractVec3(decomposeMat4(sight.worldMatrix).translation, root.translation), root.rotation)
-      o = turn(vec3(-rel.x * a, -(rel.y + .03) * a, 0), q)
+    if (it) {
+      const { hip } = it, x = hip.x * (1 - a), y = hip.y * (1 - a), z = hip.z * (1 - a), qw = hip.w * (1 - a) + a, l = Math.hypot(x, y, z, qw)
+      it.rig.rotationQuaternion.set(x / l, y / l, z / l, qw / l)
+      o = turn(vec3(-it.at.x * a, (-it.at.y - .03) * a, (1.1 - it.at.z) * a), q)
     }
     const k = -camera.kick * .2 * h, sx = (camera.sway.x * .0015 + side) * h
-    const sy = (camera.sway.y * .0013 - up - Math.min(.06, Math.max(0, -v.y) * .004)) * h - (w.scoped && !sight ? 3 : 0)
+    const sy = (camera.sway.y * .0013 - up - Math.min(.06, Math.max(0, -v.y) * .004)) * h - (w.scoped && !it ? 3 : 0)
     this.root.position.set(p.x + f.x * k + r.x * sx + u.x * sy + o.x, p.y + f.y * k + r.y * sx + u.y * sy + o.y, p.z + f.z * k + r.z * sx + u.z * sy + o.z)
     this.root.rotationQuaternion.set(q.x, q.y, q.z, q.w)
     this.pose(time)
