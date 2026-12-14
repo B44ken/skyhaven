@@ -17,6 +17,7 @@ import { menu } from '../interface/menu'
 import world from '../world/world.json'
 import { Device } from './device'
 import { Sky } from './sky'
+import '../world/kinds'
 
 const RESPAWN = 20
 
