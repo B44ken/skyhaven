@@ -1,5 +1,5 @@
 // a blast's flash: a hot ball that swells to the blast's reach and fades over LIFE s
-import { addToScene, createSphere, createStandardMaterial, vec3, type Vec3 } from '@babylonjs/lite'
+import { createSphere, createStandardMaterial, vec3, type Vec3 } from '@babylonjs/lite'
 import type { Game } from '../game'
 import { Entity, ManagedNode } from './index'
 
@@ -16,8 +16,6 @@ class BoomNode extends ManagedNode {
 }
 
 export class Boom extends Entity {
-  // ticked, but nothing to shoot
-  add = () => addToScene(this.game.device.scene, this.node.root)
   age = 0
   r: number
   node: BoomNode

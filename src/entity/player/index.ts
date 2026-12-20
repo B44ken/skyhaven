@@ -1,14 +1,16 @@
 import { lengthVec3, normalizeVec3, subtractVec3, vec3, type Vec3 } from '@babylonjs/lite'
 import { Entity, registry } from '../index'
+import type { Enemy } from '../enemy'
 import { Ability } from '../ability'
 import { Character } from '../body'
 import { CapsuleHitbox } from '../hitbox'
 import { Camera } from './camera'
 import { Dash, Jump, Movement } from './abilities'
-import { Weapon } from '../../weapon'
+import { Loadout } from '../../weapon'
 import { Npc, anchors } from '../quest'
 import { commit, save, skill } from '../../game/save'
 import { Combo } from '../../game/combo'
+import { abyss } from '../island'
 
 // health comes back at REGEN hp/s once you've gone DELAY seconds unhurt
 const DELAY = 6, REGEN = 12
@@ -30,13 +32,15 @@ export class Player extends Entity {
     camera: new Camera(this, this.game.device.scene),
   }
 
-  weapon = new Weapon(this)
+  loadout = new Loadout(this)
+  /** the gun in your hand */
+  get weapon() { return this.loadout.current }
   get camera() { return this.abilities.camera as Camera }
   eye = () => this.camera.eyePos()
 
   /** no game over yet: any quest under way is lost, and you're back at full health with a full mag at the start
    *  or the nearest beacon you've shot down for good, whichever is closer to where you went down */
-  die = () => {
+  die() {
     this.bank(this.combo.kills, this.combo.end())
     this.game.entities.forEach(e => e instanceof Npc && e.fail('You went down, and the beacons came back to full. Come and try again.'))
     const d = (a: Vec3) => lengthVec3(subtractVec3(a, this.pos))
@@ -68,13 +72,20 @@ export class Player extends Entity {
     this.vel.y = Math.max(this.vel.y, 4)
   }
 
+  /** Is a sphere of radius r at c touching your upright capsule? */
+  touches = (c: Vec3, r: number) => {
+    const d = subtractVec3(this.pos, c), { radius, height } = this.hitbox
+    d.y = Math.max(Math.abs(d.y) - (height / 2 - radius), 0)
+    return lengthVec3(d) <= r
+  }
+
   hurtFrom = { at: -Infinity, angle: 0 }
   combo = new Combo()
   /** the last combo paid out, for the hud */
   paid = { text: '', at: -Infinity }
 
   /** a kill scores into the combo, refills energy and the air jump, and covers you through its blast */
-  kill = (e: Entity) => {
+  kill = (e: Enemy) => {
     const { x, y, z } = this.vel
     this.combo.kill({ scrap: e.scrap, weapon: this.weapon.name, speed: Math.hypot(x, y, z), dist: lengthVec3(subtractVec3(e.pos, this.pos)) })
     this.grace = Math.max(this.grace, .6)
@@ -98,10 +109,11 @@ export class Player extends Entity {
     if ((this.sinceHurt += dt) > DELAY) this.health = Math.min(maxHealth(), this.health + REGEN * dt)
     this.energy = Math.min(100, this.energy + (2 + 2 * skill('energy regen')) * dt)
     super.tick(dt)
+    if (this.health <= 0) return this.die()
     if (this.grounded && !was && fall > 7) (this.abilities.camera as Camera).feel({ shake: fall * .008, kick: .25 })
     // fell off the world: 25m under the lowest island
-    if (this.pos.y < Math.min(-40, ...this.game.solids.map(s => s.min.y - 25))) this.die()
-    this.weapon.tick(dt)
+    if (this.pos.y < abyss) this.die()
+    this.loadout.tick(dt)
   }
 }
 

@@ -6,7 +6,9 @@ import { palette } from '../../world/palette'
 import { glassMeshes, islandMeshes, wallMeshes } from './model'
 
 type Props = { pos: Vec3, size: number[], style?: 'island' | 'glass' | 'wall', theme?: string }
-const islands = world.entities.filter(e => e.type == 'Island') as unknown as Props[]
+export const islands = world.entities.filter(e => e.type == 'Island') as unknown as Props[]
+/** 25m under the lowest island: fall past it and you're gone */
+export const abyss = Math.min(-40, ...islands.map(({ pos, size }) => pos.y - size[1] / 2 - 25))
 
 /** room under an island before its hanging rock would poke into the highest island below it */
 const clearance = ({ pos: p, size: s }: Props) => {
@@ -35,8 +37,6 @@ export class Island extends Entity {
   constructor(game: Game, public props: Props) {
     super(game, props)
     this.node = new IslandNode(this)
-    const [w, h, d] = props.size, { x, y, z } = props.pos
-    game.solids.push({ min: vec3(x - w / 2, y - h / 2, z - d / 2), max: vec3(x + w / 2, y + h / 2, z + d / 2) })
   }
 }
 

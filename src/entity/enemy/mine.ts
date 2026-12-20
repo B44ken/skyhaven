@@ -1,11 +1,11 @@
-import { createBox, createStandardMaterial, lengthVec3, subtractVec3, vec3 } from '@babylonjs/lite'
-import { Entity, ManagedNode, registry } from '../index'
+import { createBox, createStandardMaterial, vec3 } from '@babylonjs/lite'
+import { ManagedNode, registry } from '../index'
 import { Ability } from '../ability'
 import { kill } from '../blast'
 import { Chase, Flier } from './drone'
 
 class MineNode extends ManagedNode {
-  constructor(owner: Entity) {
+  constructor(owner: Mine) {
     super(owner)
     const mesh = createBox(owner.game.device.engine, 0.8)
     mesh.material = Object.assign(createStandardMaterial(), { diffuseColor: [0.9, 0.3, 0.2] })
@@ -20,13 +20,9 @@ class MineNode extends ManagedNode {
 }
 
 /** goes off on touch: its own blast, so it hurts */
-class Detonate extends Ability {
+class Detonate extends Ability<Mine> {
   tick() {
-    const p = this.owner.game.player
-    if (!p) return
-    const d = subtractVec3(p.pos, this.owner.pos), { radius, height } = p.hitbox
-    d.y = Math.max(Math.abs(d.y) - (height / 2 - radius), 0)
-    if (lengthVec3(d) <= 1.4) kill(this.owner, false)
+    if (this.owner.game.player?.touches(this.owner.pos, 1.4)) kill(this.owner, false)
   }
 }
 
